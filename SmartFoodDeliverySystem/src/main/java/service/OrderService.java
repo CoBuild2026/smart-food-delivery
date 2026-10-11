@@ -1,5 +1,6 @@
 package service;
 
+import domain.Driver;
 import domain.Order;
 import domain.User;
 import java.util.ArrayList;
@@ -7,9 +8,32 @@ import java.util.List;
 
 public class OrderService {
     private List<Order> orders;
+    private List<Driver> availableDrivers;
+    private NotificationService notificationService;
 
     public OrderService() {
         this.orders = new ArrayList<>();
+        this.availableDrivers = new ArrayList<>();
+    }
+
+    public OrderService(NotificationService notificationService) {
+        this.orders = new ArrayList<>();
+        this.availableDrivers = new ArrayList<>();
+        this.notificationService = notificationService;
+    }
+
+    public void setNotificationService(NotificationService notificationService) {
+        this.notificationService = notificationService;
+    }
+
+    public void addDriver(Driver driver) {
+        if (driver != null) {
+            availableDrivers.add(driver);
+        }
+    }
+
+    public List<Driver> getAvailableDrivers() {
+        return availableDrivers;
     }
 
     public Order createOrder(User customer) {
@@ -48,5 +72,40 @@ public class OrderService {
 
     public List<Order> getAllOrders() {
         return orders;
+    }
+
+
+    public boolean assignDriverToOrder(Order order, DriverSelectionStrategy strategy) {
+        if (order == null || !"PENDING".equals(order.getStatus())) {
+            return false;
+        }
+
+        Driver selectedDriver = strategy.selectDriver(availableDrivers, order.getDeliveryX(), order.getDeliveryY());
+        if (selectedDriver != null) {
+            selectedDriver.setAvailable(false); 
+            order.setAssignedDriver(selectedDriver);
+            order.setStatus("ASSIGNED");
+
+            if (notificationService != null && order.getCustomer() != null) {
+                notificationService.sendNotification(
+                    order.getCustomer().getUsername(),
+                    "Driver " + selectedDriver.getName() + " has been assigned to your order #" + order.getOrderId()
+                );
+            }
+            return true;
+        }
+        return false; 
+    }
+
+    public void updateOrderStatus(Order order, String newStatus) {
+        if (order != null) {
+            order.setStatus(newStatus);
+            if (notificationService != null && order.getCustomer() != null) {
+                notificationService.sendNotification(
+                    order.getCustomer().getUsername(),
+                    "Your order #" + order.getOrderId() + " status updated to: " + newStatus
+                );
+            }
+        }
     }
 }
