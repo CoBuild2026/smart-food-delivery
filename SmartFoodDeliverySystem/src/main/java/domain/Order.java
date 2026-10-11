@@ -9,8 +9,12 @@ public class Order {
     private int orderId;
     private User customer;
     private List<MenuItem> items;
-    private String status; // PENDING, CONFIRMED, CANCELLED, DELIVERED
+    private String status; // PENDING, CONFIRMED, ASSIGNED, OUT_FOR_DELIVERY, DELIVERED, CANCELLED
     private double totalPrice;
+
+    private Driver assignedDriver;
+    private double deliveryX;
+    private double deliveryY;
 
     public Order(User customer) {
         this.orderId = idCounter++;
@@ -81,6 +85,27 @@ public class Order {
 
     public void setTotalPrice(double totalPrice) {
         this.totalPrice = totalPrice;
+    }
+
+    public Driver getAssignedDriver() {
+        return assignedDriver;
+    }
+
+    public void setAssignedDriver(Driver assignedDriver) {
+        this.assignedDriver = assignedDriver;
+    }
+
+    public double getDeliveryX() {
+        return deliveryX;
+    }
+
+    public double getDeliveryY() {
+        return deliveryY;
+    }
+
+    public void setDeliveryLocation(double x, double y) {
+        this.deliveryX = x;
+        this.deliveryY = y;
     }
 
     @Override
