@@ -114,4 +114,40 @@ public class Order {
                " | Items Count: " + items.size() + " | Total: $" + totalPrice +
                " | Status: " + status;
     }
+    private boolean isPaid = false;
+
+    public boolean isPaid() {
+        return isPaid;
+    }
+
+    public void setPaid(boolean paid) {
+        isPaid = paid;
+    }
+
+    public boolean updateStatus(String newStatus) {
+        if ("DELIVERED".equals(this.status) || "CANCELLED".equals(this.status)) {
+            System.out.println("Cannot change status of a completed/cancelled order.");
+            return false;
+        }
+
+        if ("PENDING".equals(this.status) && "CONFIRMED".equals(newStatus)) {
+            this.status = newStatus;
+            return true;
+        } else if ("CONFIRMED".equals(this.status) && "PREPARING".equals(newStatus)) {
+            this.status = newStatus;
+            return true;
+        } else if ("PREPARING".equals(this.status) && "READY".equals(newStatus)) {
+            this.status = newStatus;
+            return true;
+        } else if ("READY".equals(this.status) && "OUT_FOR_DELIVERY".equals(newStatus)) {
+            this.status = newStatus;
+            return true;
+        } else if ("OUT_FOR_DELIVERY".equals(this.status) && "DELIVERED".equals(newStatus)) {
+            this.status = newStatus;
+            return true;
+        }
+
+        System.out.println("Invalid status transition from " + this.status + " to " + newStatus);
+        return false;
+    }
 }
