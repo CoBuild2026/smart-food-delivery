@@ -19,6 +19,6 @@ public class NearestDriverStrategy implements DriverSelectionStrategy {
                 }
             }
         }
-        return nearest; // يُرجع أقرب سائق متاح، أو null إذا لم يوجد أي سائق متاح
+        return nearest; 
     }
 }
