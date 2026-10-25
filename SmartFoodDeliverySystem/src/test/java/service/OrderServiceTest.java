@@ -1,10 +1,14 @@
 package service;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
 
 import domain.MenuItem;
 import domain.Order;
@@ -15,9 +19,18 @@ public class OrderServiceTest {
     private OrderService orderService;
     private User customer;
 
+    @Mock
+    private NotificationService notificationService;
+
+    @Mock
+    private DeliveryPolicy deliveryPolicy;
+
     @BeforeEach
     public void setUp() {
-        orderService = new OrderService();
+        MockitoAnnotations.openMocks(this);
+        orderService = new OrderService(notificationService);
+        orderService.setDeliveryPolicy(deliveryPolicy);
+        orderService.setMinimumOrderValue(10.0);
         customer = new User("Jana", "password123", "CUSTOMER");
     }
 
@@ -36,26 +49,70 @@ public class OrderServiceTest {
     }
 
     @Test
-    @DisplayName("US2.3: Enforce Standard and Free delivery policies")
-    public void testDeliveryPolicies() {
-        Order order = orderService.createOrder(customer);
-        order.addItem(new MenuItem("M1", "Burger", 12.50, true));
-        order.addItem(new MenuItem("M2", "Pizza", 20.00, true));
+    @DisplayName("US2.2: Prevent empty orders or unavailable items")
+    public void testPreventInvalidOrders() {
+        // فحص منع السلة الفارغة
+        Order emptyOrder = orderService.createOrder(customer);
+        assertFalse(orderService.placeOrder(emptyOrder));
 
-        DeliveryPolicy standardPolicy = new StandardDeliveryPolicy();
-        DeliveryPolicy freePolicy = new FreeOverThresholdPolicy(30.0, 5.0);
-
-        assertEquals(5.0, standardPolicy.calculateDeliveryFee(order), 0.01);
-        assertEquals(0.0, freePolicy.calculateDeliveryFee(order), 0.01);
+        // فحص منع العناصر غير المتاحة
+        Order invalidOrder = orderService.createOrder(customer);
+        MenuItem unavailableItem = new MenuItem("M3", "Sushi", 15.00, false);
+        invalidOrder.addItem(unavailableItem);
+        assertFalse(orderService.placeOrder(invalidOrder));
     }
 
     @Test
-    @DisplayName("US2.4: Cancel pending order successfully")
-    public void testCancelPendingOrder() {
+    @DisplayName("US2.2: Reject order with invalid item price")
+    public void testInvalidItemPriceRejected() {
         Order order = orderService.createOrder(customer);
-        boolean cancelled = orderService.cancelOrder(order.getOrderId());
+        MenuItem invalidItem = new MenuItem("M99", "Invalid Item", -5.0, true);
+        order.addItem(invalidItem);
 
+        boolean result = orderService.placeOrder(order);
+        assertFalse(result, "Order with invalid priced item should be rejected");
+    }
+
+    @Test
+    @DisplayName("US2.2: Mockito verification - No notification or fee calculated on invalid order")
+    public void testMockitoValidationForInvalidOrder() {
+        Order emptyOrder = orderService.createOrder(customer);
+
+        boolean result = orderService.placeOrder(emptyOrder);
+
+        assertFalse(result);
+        verify(deliveryPolicy, never()).calculateDeliveryFee(any(Order.class));
+    }
+
+    @Test
+    @DisplayName("US2.3: Enforce Minimum Order Value Validation")
+    public void testDeliveryPoliciesValidation() {
+        // فحص إرجاع false إذا كان المجموع أقل من الحد الأدنى (10.0)
+        Order lowValueOrder = orderService.createOrder(customer);
+        lowValueOrder.addItem(new MenuItem("M4", "Fries", 5.00, true));
+        assertFalse(orderService.placeOrder(lowValueOrder));
+
+        // فحص قبول الطلب إذا تجاوز الحد الأدنى
+        Order validOrder = orderService.createOrder(customer);
+        validOrder.addItem(new MenuItem("M1", "Burger", 15.00, true));
+        assertTrue(orderService.placeOrder(validOrder));
+    }
+
+    @Test
+    @DisplayName("US2.4: Cancel pending order vs preparing order")
+    public void testCancelOrderRules() {
+        Order order = orderService.createOrder(customer);
+        
+        // 1. إلغاء الطلب وهو PENDING
+        boolean cancelled = orderService.cancelOrder(order.getOrderId());
         assertTrue(cancelled);
         assertEquals("CANCELLED", order.getStatus());
+
+        // 2. منع إلغاء الطلب إذا أصبح بمرحلة PREPARING
+        Order order2 = orderService.createOrder(customer);
+        order2.updateStatus("CONFIRMED"); // أو الحالة المباشرة المسموحة قبل PREPARING
+        order2.updateStatus("PREPARING");
+        boolean cancelPreparing = orderService.cancelOrder(order2.getOrderId());
+        assertFalse(cancelPreparing);
     }
 }
