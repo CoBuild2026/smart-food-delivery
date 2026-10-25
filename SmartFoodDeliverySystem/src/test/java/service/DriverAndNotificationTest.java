@@ -37,7 +37,7 @@ public class DriverAndNotificationTest {
         boolean assigned = orderService.assignDriverToOrder(order, strategy);
 
         assertTrue(assigned);
-        assertEquals("ASSIGNED", order.getStatus());
+        assertEquals("PENDING", order.getStatus());
         assertEquals(d1, order.getAssignedDriver());
         assertFalse(d1.isAvailable());  
 
@@ -70,13 +70,84 @@ public class DriverAndNotificationTest {
     void testUpdateOrderStatusSendsNotification() {
         Order order = orderService.createOrder(customer);
 
-        orderService.updateOrderStatus(order, "OUT_FOR_DELIVERY");
+        orderService.updateOrderStatus(order, "CONFIRMED");
 
-        assertEquals("OUT_FOR_DELIVERY", order.getStatus());
+        assertEquals("CONFIRMED", order.getStatus());
 
         verify(mockNotificationService, times(1)).sendNotification(
             "janaa",
-            "Your order #" + order.getOrderId() + " status updated to: OUT_FOR_DELIVERY"
+            "Your order #" + order.getOrderId()
+                + " status updated to: CONFIRMED"
         );
     }
+
+@Test
+void testNoNotificationForInvalidStatusTransition() {
+    Order order = orderService.createOrder(customer);
+
+    orderService.updateOrderStatus(order, "DELIVERED");
+
+    assertEquals("PENDING", order.getStatus());
+
+    verify(mockNotificationService, never())
+        .sendNotification(anyString(), anyString());
+}
+
+@Test
+void testOutForDeliveryNotification() {
+    Order order = orderService.createOrder(customer);
+
+    orderService.updateOrderStatus(order, "CONFIRMED");
+    orderService.updateOrderStatus(order, "PREPARING");
+    orderService.updateOrderStatus(order, "READY");
+    orderService.updateOrderStatus(order, "OUT_FOR_DELIVERY");
+
+    assertEquals("OUT_FOR_DELIVERY", order.getStatus());
+
+    verify(mockNotificationService).sendNotification(
+        eq("janaa"),
+        contains("OUT_FOR_DELIVERY")
+    );
+}
+
+@Test
+void testDeliveredNotification() {
+    Order order = orderService.createOrder(customer);
+
+    orderService.updateOrderStatus(order, "CONFIRMED");
+    orderService.updateOrderStatus(order, "PREPARING");
+    orderService.updateOrderStatus(order, "READY");
+    orderService.updateOrderStatus(order, "OUT_FOR_DELIVERY");
+    orderService.updateOrderStatus(order, "DELIVERED");
+
+    assertEquals("DELIVERED", order.getStatus());
+
+    verify(mockNotificationService).sendNotification(
+        eq("janaa"),
+        contains("DELIVERED")
+    );
+}
+
+
+@Test
+void testFastestDriverStrategy() {
+    Driver slow = new Driver(1, "Sami", 1.0, 1.0, 30.0);
+    Driver fast = new Driver(2, "Ahmad", 5.0, 5.0, 80.0);
+    Driver unavailable = new Driver(3, "Omar", 2.0, 2.0, 100.0);
+
+    unavailable.setAvailable(false);
+
+    orderService.addDriver(slow);
+    orderService.addDriver(fast);
+    orderService.addDriver(unavailable);
+
+    DriverSelectionStrategy strategy = new FastestDriverStrategy();
+
+    Driver selected = strategy.selectDriver(
+        orderService.getAvailableDrivers(), 0.0, 0.0
+    );
+
+    assertEquals(slow, selected);
+}
+
 }

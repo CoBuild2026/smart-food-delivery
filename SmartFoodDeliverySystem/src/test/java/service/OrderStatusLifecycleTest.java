@@ -54,9 +54,36 @@ public class OrderStatusLifecycleTest {
     @Test
     @DisplayName("US4.1: Reject status modification after order is CANCELLED")
     public void testModifyCancelledOrderFails() {
-        order.setStatus("CANCELLED");
+        assertTrue(order.cancelOrder());
 
         assertFalse(order.updateStatus("CONFIRMED"));
         assertEquals("CANCELLED", order.getStatus());
     }
+
+@Test
+@DisplayName("US4.1: Reject invalid transition from CONFIRMED")
+public void testInvalidTransitionFromConfirmed() {
+    assertTrue(order.updateStatus("CONFIRMED"));
+
+    assertFalse(order.updateStatus("READY"));
+    assertEquals("CONFIRMED", order.getStatus());
+}
+
+@Test
+@DisplayName("US4.1: Delivered order cannot be modified")
+public void testDeliveredOrderItemsCannotBeModified() {
+    order.updateStatus("CONFIRMED");
+    order.updateStatus("PREPARING");
+    order.updateStatus("READY");
+    order.updateStatus("OUT_FOR_DELIVERY");
+    order.updateStatus("DELIVERED");
+
+    int itemsBefore = order.getItems().size();
+
+    order.addItem(new MenuItem("M2", "Pizza", 15.0, true));
+    order.removeItem(order.getItems().get(0));
+
+    assertEquals(itemsBefore, order.getItems().size());
+}
+
 }

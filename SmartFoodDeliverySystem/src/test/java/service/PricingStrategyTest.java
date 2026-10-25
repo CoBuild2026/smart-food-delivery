@@ -18,8 +18,7 @@ public class PricingStrategyTest {
         User customer = new User("Sujood", "pass123", "CUSTOMER");
         order = new Order(customer);
         order.addItem(new MenuItem("M1", "Burger", 10.0, true));
-        order.addItem(new MenuItem("M2", "Pizza", 15.0, true)); // المجموع 25.0
-    }
+        order.addItem(new MenuItem("M2", "Pizza", 15.0, true));     }
 
     @Test
     @DisplayName("US4.3: Calculate price with Normal Pricing")
@@ -40,5 +39,27 @@ public class PricingStrategyTest {
     public void testPromotionalPricing() {
         PricingStrategy strategy = new PromotionalPricingStrategy(5.0);
         assertEquals(20.0, strategy.calculateFinalPrice(order), 0.01);
+    }
+    @Test
+    @DisplayName("US4.3: Promotional price cannot be negative")
+    public void testPromotionalPriceCannotBeNegative() {
+        PricingStrategy strategy = new PromotionalPricingStrategy(30.0);
+
+        assertEquals(0.0, strategy.calculateFinalPrice(order), 0.01);
+    }
+
+    @Test
+    @DisplayName("US4.3: Promotional pricing with zero discount")
+    public void testPromotionalPricingWithZeroDiscount() {
+        PricingStrategy strategy = new PromotionalPricingStrategy(0.0);
+
+        assertEquals(25.0, strategy.calculateFinalPrice(order), 0.01);
+    }
+    @Test
+    @DisplayName("US4.3: Calculate price with Express Delivery")
+    public void testExpressPricing() {
+        PricingStrategy strategy = new ExpressPricingStrategy(7.0);
+
+        assertEquals(32.0, strategy.calculateFinalPrice(order), 0.01);
     }
 }

@@ -11,7 +11,9 @@ public class Order {
     private List<MenuItem> items;
     private String status; // PENDING, CONFIRMED, ASSIGNED, OUT_FOR_DELIVERY, DELIVERED, CANCELLED
     private double totalPrice;
-
+    private double deliveryDistance;
+    private double deliveryFee;
+    
     private Driver assignedDriver;
     private double deliveryX;
     private double deliveryY;
@@ -25,19 +27,17 @@ public class Order {
     }
 
     public void addItem(MenuItem item) {
-        if ("CANCELLED".equals(this.status)) {
-            System.out.println("Cannot add items to a cancelled order.");
-            return;
-        }
+    	if ("CANCELLED".equals(this.status) || "DELIVERED".equals(this.status)) {
+    	    return;
+    	}
         this.items.add(item);
         calculateTotal();
     }
 
     public void removeItem(MenuItem item) {
-        if ("CANCELLED".equals(this.status)) {
-            System.out.println("Cannot remove items from a cancelled order.");
-            return;
-        }
+    	if ("CANCELLED".equals(this.status) || "DELIVERED".equals(this.status)) {
+    	    return;
+    	}
         this.items.remove(item);
         calculateTotal();
     }
@@ -50,11 +50,17 @@ public class Order {
         this.totalPrice = sum;
     }
 
+    /**
+     * Cancels the order only while it is pending.
+     *
+     * @return true if the order is cancelled, otherwise false
+     */
     public boolean cancelOrder() {
-        if ("DELIVERED".equals(this.status)) {
-            System.out.println("Order already delivered and cannot be cancelled.");
+        if (!"PENDING".equals(this.status)) {
+            System.out.println("Only pending orders can be cancelled.");
             return false;
         }
+
         this.status = "CANCELLED";
         return true;
     }
@@ -75,8 +81,14 @@ public class Order {
         return status;
     }
 
-    public void setStatus(String status) {
-        this.status = status;
+    /**
+     * Updates the order status only if the transition is valid.
+     *
+     * @param status the new order status
+     * @return true if the status was updated, otherwise false
+     */
+    public boolean setStatus(String status) {
+        return updateStatus(status);
     }
 
     public double getTotalPrice() {
@@ -86,7 +98,29 @@ public class Order {
     public void setTotalPrice(double totalPrice) {
         this.totalPrice = totalPrice;
     }
+    public double getDeliveryDistance() {
+        return deliveryDistance;
+    }
 
+    public void setDeliveryDistance(double deliveryDistance) {
+        if (deliveryDistance >= 0) {
+            this.deliveryDistance = deliveryDistance;
+        }
+    }
+
+    public double getDeliveryFee() {
+        return deliveryFee;
+    }
+
+    public void setDeliveryFee(double deliveryFee) {
+        if (deliveryFee >= 0) {
+            this.deliveryFee = deliveryFee;
+        }
+    }
+
+    public double getFinalTotal() {
+        return totalPrice + deliveryFee;
+    }
     public Driver getAssignedDriver() {
         return assignedDriver;
     }
@@ -110,10 +144,15 @@ public class Order {
 
     @Override
     public String toString() {
-        return "Order #" + orderId + " | Customer: " + customer.getUsername() +
-               " | Items Count: " + items.size() + " | Total: $" + totalPrice +
-               " | Status: " + status;
+        return "Order #" + orderId
+                + " | Customer: " + customer.getUsername()
+                + " | Items Count: " + items.size()
+                + " | Items Total: $" + totalPrice
+                + " | Delivery Fee: $" + deliveryFee
+                + " | Final Total: $" + getFinalTotal()
+                + " | Status: " + status;
     }
+    
     private boolean isPaid = false;
 
     public boolean isPaid() {
