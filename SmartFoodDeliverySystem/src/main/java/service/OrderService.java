@@ -76,36 +76,45 @@ public class OrderService {
 
 
     public boolean assignDriverToOrder(Order order, DriverSelectionStrategy strategy) {
-        if (order == null || !"PENDING".equals(order.getStatus())) {
+        if (order == null || strategy == null || !"PENDING".equals(order.getStatus())) {
             return false;
         }
 
-        Driver selectedDriver = strategy.selectDriver(availableDrivers, order.getDeliveryX(), order.getDeliveryY());
-        if (selectedDriver != null) {
-            selectedDriver.setAvailable(false); 
+        Driver selectedDriver = strategy.selectDriver(
+            availableDrivers, order.getDeliveryX(), order.getDeliveryY()
+        );
+
+        if (selectedDriver != null && selectedDriver.isAvailable()) {
+            selectedDriver.setAvailable(false);
             order.setAssignedDriver(selectedDriver);
-            order.setStatus("ASSIGNED");
 
             if (notificationService != null && order.getCustomer() != null) {
                 notificationService.sendNotification(
                     order.getCustomer().getUsername(),
-                    "Driver " + selectedDriver.getName() + " has been assigned to your order #" + order.getOrderId()
+                    "Driver " + selectedDriver.getName()
+                        + " has been assigned to your order #" + order.getOrderId()
                 );
             }
+
             return true;
         }
-        return false; 
+
+        return false;
     }
 
-    public void updateOrderStatus(Order order, String newStatus) {
-        if (order != null) {
-            order.setStatus(newStatus);
-            if (notificationService != null && order.getCustomer() != null) {
-                notificationService.sendNotification(
-                    order.getCustomer().getUsername(),
-                    "Your order #" + order.getOrderId() + " status updated to: " + newStatus
-                );
-            }
+public void updateOrderStatus(Order order, String newStatus) {
+    if (order != null) {
+        boolean updated = order.updateStatus(newStatus);
+
+        if (updated && notificationService != null
+                && order.getCustomer() != null) {
+            notificationService.sendNotification(
+                order.getCustomer().getUsername(),
+                "Your order #" + order.getOrderId()
+                    + " status updated to: " + newStatus
+            );
         }
     }
+}
+
 }

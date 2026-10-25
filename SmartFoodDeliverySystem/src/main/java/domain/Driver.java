@@ -1,3 +1,4 @@
+
 package domain;
 
 public class Driver {
@@ -6,13 +7,20 @@ public class Driver {
     private boolean isAvailable;
     private double locationX;
     private double locationY;
+    private double speed;
 
     public Driver(int driverId, String name, double locationX, double locationY) {
+        this(driverId, name, locationX, locationY, 1.0);
+    }
+
+    public Driver(int driverId, String name, double locationX,
+                  double locationY, double speed) {
         this.driverId = driverId;
         this.name = name;
-        this.isAvailable = true;   
+        this.isAvailable = true;
         this.locationX = locationX;
         this.locationY = locationY;
+        this.speed = speed;
     }
 
     public int getDriverId() {
@@ -37,6 +45,10 @@ public class Driver {
 
     public double getLocationY() {
         return locationY;
+    }
+
+    public double getSpeed() {
+        return speed;
     }
 
     public double distanceTo(double targetX, double targetY) {
