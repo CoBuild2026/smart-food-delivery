@@ -27,9 +27,14 @@ public class Order {
     }
 
     public void addItem(MenuItem item) {
-    	if ("CANCELLED".equals(this.status) || "DELIVERED".equals(this.status)) {
-    	    return;
-    	}
+        if ("CANCELLED".equals(this.status) || "DELIVERED".equals(this.status)) {
+            return;
+        }
+        // فحص سلامة الوجبة: يمنع الوجبات الـ null أو التي سعرها أقل من صفر
+        if (item == null || item.getPrice() < 0) {
+            return; 
+        }
+        
         this.items.add(item);
         calculateTotal();
     }
