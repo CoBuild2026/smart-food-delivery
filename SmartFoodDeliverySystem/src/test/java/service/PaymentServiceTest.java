@@ -1,4 +1,3 @@
-
 package service;
 
 import domain.Order;
@@ -18,10 +17,12 @@ public class PaymentServiceTest {
     private PaymentService paymentServiceMock;
     private OrderService orderService;
     private CashPaymentService cashService;
+    private NotificationService notificationServiceMock;
 
     @BeforeEach
     public void setUp() {
-        orderService = new OrderService();
+        notificationServiceMock = Mockito.mock(NotificationService.class);
+        orderService = new OrderService(notificationServiceMock);
 
         User customer = new User("Sujood", "pass123", "CUSTOMER");
         order = orderService.createOrder(customer);
@@ -97,24 +98,25 @@ public class PaymentServiceTest {
         verify(paymentServiceMock, times(1))
                 .processPayment(order.getOrderId(), 25.0);
     }
+
     @Test
     public void testPaymentIncludesDeliveryFee() {
         User customer = new User("Sujood", "pass123", "CUSTOMER");
-        OrderService orderService = new OrderService();
+        OrderService localOrderService = new OrderService(notificationServiceMock);
 
-        Order order = orderService.createOrder(customer);
-        order.addItem(new MenuItem("M1", "Burger", 20.0, true));
-        order.setDeliveryFee(8.0);
+        Order localOrder = localOrderService.createOrder(customer);
+        localOrder.addItem(new MenuItem("M1", "Burger", 20.0, true));
+        localOrder.setDeliveryFee(8.0);
 
         CashPaymentService paymentService =
-                new CashPaymentService(orderService);
+                new CashPaymentService(localOrderService);
 
         assertFalse(paymentService.processPayment(
-                order.getOrderId(), 20.0));
+                localOrder.getOrderId(), 20.0));
 
         assertTrue(paymentService.processPayment(
-                order.getOrderId(), 28.0));
+                localOrder.getOrderId(), 28.0));
 
-        assertTrue(order.isPaid());
+        assertTrue(localOrder.isPaid());
     }
 }

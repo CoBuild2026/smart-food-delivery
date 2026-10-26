@@ -1,88 +1,68 @@
 package service;
 
 import domain.Driver;
+import domain.MenuItem;
 import domain.Order;
 import domain.User;
-import domain.MenuItem;
+
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class OrderService {
-    private List<Order> orders;
-    private List<Driver> availableDrivers;
+    private Map<Integer, Order> orders = new HashMap<>();
+    private List<Driver> drivers = new ArrayList<>();
     private NotificationService notificationService;
     private DeliveryPolicy deliveryPolicy;
-    private double minimumOrderValue = 10.0;
-
-    public OrderService() {
-        this.orders = new ArrayList<>();
-        this.availableDrivers = new ArrayList<>();
-        this.deliveryPolicy = new StandardDeliveryPolicy();
-    }
+    private DriverSelectionStrategy driverSelectionStrategy;
+    private double minimumOrderValue = 0.0;
 
     public OrderService(NotificationService notificationService) {
-        this.orders = new ArrayList<>();
-        this.availableDrivers = new ArrayList<>();
         this.notificationService = notificationService;
-        this.deliveryPolicy = new StandardDeliveryPolicy();
     }
 
     public void setDeliveryPolicy(DeliveryPolicy deliveryPolicy) {
         this.deliveryPolicy = deliveryPolicy;
     }
 
-    public DeliveryPolicy getDeliveryPolicy() {
-        return deliveryPolicy;
+    public void setDriverSelectionStrategy(DriverSelectionStrategy strategy) {
+        this.driverSelectionStrategy = strategy;
     }
 
     public void setMinimumOrderValue(double minimumOrderValue) {
         this.minimumOrderValue = minimumOrderValue;
     }
 
-    public void setNotificationService(NotificationService notificationService) {
-        this.notificationService = notificationService;
-    }
-
     public void addDriver(Driver driver) {
-        if (driver != null) {
-            availableDrivers.add(driver);
-        }
-    }
-
-    public List<Driver> getAvailableDrivers() {
-        return availableDrivers;
+        this.drivers.add(driver);
     }
 
     public Order createOrder(User customer) {
-        Order newOrder = new Order(customer);
-        orders.add(newOrder);
-        return newOrder;
+        Order order = new Order(customer);
+        orders.put(order.getOrderId(), order);
+        return order;
     }
 
-    // US2.1, US2.2 & US2.3: Place Order validation and delivery policy enforcement
+    public Order getOrder(int orderId) {
+        return orders.get(orderId);
+    }
+
     public boolean placeOrder(Order order) {
-        if (order == null || order.getCustomer() == null) {
+        if (order == null || order.getItems().isEmpty()) {
             return false;
         }
 
-        // US2.2: Reject empty orders
-        if (order.getItems() == null || order.getItems().isEmpty()) {
-            return false;
-        }
-
-        // US2.2: Reject unavailable items or invalid prices
         for (MenuItem item : order.getItems()) {
             if (item == null || !item.isAvailable() || item.getPrice() < 0) {
                 return false;
             }
         }
 
-        // US2.3: Reject orders below minimum order value
         if (order.getTotalPrice() < minimumOrderValue) {
             return false;
         }
 
-        // Apply Delivery Policy (Strategy Pattern)
         if (deliveryPolicy != null) {
             double fee = deliveryPolicy.calculateDeliveryFee(order);
             order.setDeliveryFee(fee);
@@ -91,82 +71,67 @@ public class OrderService {
         return true;
     }
 
-    // US2.4: Cancel order rules
     public boolean cancelOrder(int orderId) {
-        Order order = findOrderById(orderId);
-        if (order != null) {
-            // Reject cancellation if the order entered preparation or beyond
-            if ("PREPARING".equals(order.getStatus()) || "IN_TRANSIT".equals(order.getStatus()) || "DELIVERED".equals(order.getStatus())) {
-                return false;
-            }
-            return order.cancelOrder();
+        Order order = orders.get(orderId);
+        if (order == null) {
+            return false;
         }
-        System.out.println("Order with ID " + orderId + " not found.");
-        return false;
+        return order.cancelOrder();
     }
 
-    public Order findOrderById(int orderId) {
-        for (Order o : orders) {
-            if (o.getOrderId() == orderId) {
-                return o;
-            }
-        }
-        return null;
-    }
+    // =========================================================================
+    // Sprint 3: Driver Assignment & Notifications
+    // =========================================================================
 
-    public List<Order> getOrdersByCustomer(User customer) {
-        List<Order> customerOrders = new ArrayList<>();
-        for (Order o : orders) {
-            if (o.getCustomer() != null && customer != null && 
-                o.getCustomer().getUsername().equals(customer.getUsername())) {
-                customerOrders.add(o);
-            }
-        }
-        return customerOrders;
-    }
-
-    public List<Order> getAllOrders() {
-        return orders;
-    }
-
-    public boolean assignDriverToOrder(Order order, DriverSelectionStrategy strategy) {
-        if (order == null || strategy == null || !"PENDING".equals(order.getStatus())) {
+    public boolean assignDriverToOrder(int orderId) {
+        Order order = orders.get(orderId);
+        if (order == null || driverSelectionStrategy == null) {
             return false;
         }
 
-        Driver selectedDriver = strategy.selectDriver(
-            availableDrivers, order.getDeliveryX(), order.getDeliveryY()
-        );
-
-        if (selectedDriver != null && selectedDriver.isAvailable()) {
-            selectedDriver.setAvailable(false);
-            order.setAssignedDriver(selectedDriver);
-
-            if (notificationService != null && order.getCustomer() != null) {
-                notificationService.sendNotification(
-                    order.getCustomer().getUsername(),
-                    "Driver " + selectedDriver.getName()
-                        + " has been assigned to your order #" + order.getOrderId()
-                );
+        List<Driver> availableDrivers = new ArrayList<>();
+        for (Driver d : drivers) {
+            if (d.isAvailable()) {
+                availableDrivers.add(d);
             }
-
-            return true;
         }
 
-        return false;
+        Driver selectedDriver = driverSelectionStrategy.selectDriver(order, availableDrivers);
+        if (selectedDriver == null) {
+            return false;
+        }
+
+        selectedDriver.setAvailable(false);
+        order.setAssignedDriver(selectedDriver);
+
+        if (notificationService != null && order.getCustomer() != null) {
+            notificationService.sendNotification(
+                order.getCustomer().getUsername(),
+                "Driver " + selectedDriver.getName() + " has been assigned to your order #" + order.getOrderId()
+            );
+        }
+
+        return true;
     }
 
-    public void updateOrderStatus(Order order, String newStatus) {
-        if (order != null) {
-            boolean updated = order.updateStatus(newStatus);
+    public boolean updateOrderStatus(int orderId, String newStatus) {
+        Order order = orders.get(orderId);
+        if (order == null) {
+            return false;
+        }
 
-            if (updated && notificationService != null && order.getCustomer() != null) {
-                notificationService.sendNotification(
-                    order.getCustomer().getUsername(),
-                    "Your order #" + order.getOrderId()
-                        + " status updated to: " + newStatus
-                );
+        boolean updated = order.updateStatus(newStatus);
+        if (updated && notificationService != null && order.getCustomer() != null) {
+            String username = order.getCustomer().getUsername();
+            notificationService.sendNotification(username, "Order #" + order.getOrderId() + " status changed to: " + newStatus);
+
+            if ("OUT_FOR_DELIVERY".equals(newStatus)) {
+                notificationService.sendNotification(username, "Your order #" + order.getOrderId() + " is out for delivery!");
+            } else if ("DELIVERED".equals(newStatus)) {
+                notificationService.sendNotification(username, "Your order #" + order.getOrderId() + " has been delivered!");
             }
         }
+
+        return updated;
     }
 }
