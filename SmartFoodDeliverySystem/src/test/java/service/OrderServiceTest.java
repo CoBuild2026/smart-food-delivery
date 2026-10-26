@@ -1,8 +1,10 @@
 package service;
-
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.any;
+
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -10,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
+import domain.Driver;
 import domain.MenuItem;
 import domain.Order;
 import domain.User;
@@ -33,6 +36,10 @@ public class OrderServiceTest {
         orderService.setMinimumOrderValue(10.0);
         customer = new User("Jana", "password123", "CUSTOMER");
     }
+
+    // =========================================================================
+    // Sprint 2 Existing Tests (كما هي تماماً بدون تغيير)
+    // =========================================================================
 
     @Test
     @DisplayName("US2.1: Place order and calculate correct total")
@@ -114,5 +121,62 @@ public class OrderServiceTest {
         order2.updateStatus("PREPARING");
         boolean cancelPreparing = orderService.cancelOrder(order2.getOrderId());
         assertFalse(cancelPreparing);
+    }
+
+    // =========================================================================
+    // Sprint 3 New Tests (إضافات جديدة لغايات تعيين السائق والإشعارات)
+    // =========================================================================
+
+    @Test
+    @DisplayName("US3.1 & US3.2: Assign available driver using selection strategy")
+    public void testAssignDriverSuccess() {
+        Order order = orderService.createOrder(customer);
+        order.setDeliveryLocation(10.0, 10.0);
+
+        Driver driver = new Driver(1, "Ahmad", 12.0, 10.0);
+        orderService.addDriver(driver);
+
+        orderService.setDriverSelectionStrategy(new NearestDriverStrategy());
+
+        boolean assigned = orderService.assignDriverToOrder(order.getOrderId());
+
+        assertTrue(assigned);
+        assertFalse(driver.isAvailable());
+        assertEquals(driver, order.getAssignedDriver());
+        verify(notificationService).sendNotification(eq("Jana"), contains("Ahmad"));
+    }
+
+    @Test
+    @DisplayName("US3.2: Reject driver assignment when no driver is available")
+    public void testAssignDriverNoAvailableDriver() {
+        Order order = orderService.createOrder(customer);
+        Driver driver = new Driver(1, "Ahmad", 12.0, 10.0);
+        driver.setAvailable(false);
+        orderService.addDriver(driver);
+
+        orderService.setDriverSelectionStrategy(new NearestDriverStrategy());
+
+        boolean assigned = orderService.assignDriverToOrder(order.getOrderId());
+
+        assertFalse(assigned);
+        assertNull(order.getAssignedDriver());
+    }
+
+    @Test
+    @DisplayName("US3.3 & US3.4: Mockito verification for status changes and notifications")
+    public void testOrderNotificationsOnStatusChange() {
+        Order order = orderService.createOrder(customer);
+
+        orderService.updateOrderStatus(order.getOrderId(), "CONFIRMED");
+        verify(notificationService).sendNotification(eq("Jana"), contains("CONFIRMED"));
+
+        orderService.updateOrderStatus(order.getOrderId(), "PREPARING");
+        orderService.updateOrderStatus(order.getOrderId(), "READY");
+        orderService.updateOrderStatus(order.getOrderId(), "OUT_FOR_DELIVERY");
+
+        verify(notificationService).sendNotification(eq("Jana"), contains("out for delivery"));
+
+        orderService.updateOrderStatus(order.getOrderId(), "DELIVERED");
+        verify(notificationService).sendNotification(eq("Jana"), contains("delivered"));
     }
 }

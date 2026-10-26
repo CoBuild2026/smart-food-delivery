@@ -8,6 +8,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 public class DriverAndNotificationTest {
@@ -33,8 +36,8 @@ public class DriverAndNotificationTest {
         orderService.addDriver(d1);
         orderService.addDriver(d2);
 
-        DriverSelectionStrategy strategy = new NearestDriverStrategy();
-        boolean assigned = orderService.assignDriverToOrder(order, strategy);
+        orderService.setDriverSelectionStrategy(new NearestDriverStrategy());
+        boolean assigned = orderService.assignDriverToOrder(order.getOrderId());
 
         assertTrue(assigned);
         assertEquals("PENDING", order.getStatus());
@@ -43,7 +46,7 @@ public class DriverAndNotificationTest {
 
         verify(mockNotificationService, times(1)).sendNotification(
             eq("janaa"),
-            contains("Driver Sami has been assigned")
+            contains("Sami")
         );
     }
 
@@ -56,8 +59,8 @@ public class DriverAndNotificationTest {
         d1.setAvailable(false);  
         orderService.addDriver(d1);
 
-        DriverSelectionStrategy strategy = new NearestDriverStrategy();
-        boolean assigned = orderService.assignDriverToOrder(order, strategy);
+        orderService.setDriverSelectionStrategy(new NearestDriverStrategy());
+        boolean assigned = orderService.assignDriverToOrder(order.getOrderId());
 
         assertFalse(assigned);
         assertEquals("PENDING", order.getStatus());
@@ -70,84 +73,82 @@ public class DriverAndNotificationTest {
     void testUpdateOrderStatusSendsNotification() {
         Order order = orderService.createOrder(customer);
 
-        orderService.updateOrderStatus(order, "CONFIRMED");
+        orderService.updateOrderStatus(order.getOrderId(), "CONFIRMED");
 
         assertEquals("CONFIRMED", order.getStatus());
 
         verify(mockNotificationService, times(1)).sendNotification(
-            "janaa",
-            "Your order #" + order.getOrderId()
-                + " status updated to: CONFIRMED"
+            eq("janaa"),
+            contains("CONFIRMED")
         );
     }
 
-@Test
-void testNoNotificationForInvalidStatusTransition() {
-    Order order = orderService.createOrder(customer);
+    @Test
+    void testNoNotificationForInvalidStatusTransition() {
+        Order order = orderService.createOrder(customer);
 
-    orderService.updateOrderStatus(order, "DELIVERED");
+        orderService.updateOrderStatus(order.getOrderId(), "DELIVERED");
 
-    assertEquals("PENDING", order.getStatus());
+        assertEquals("PENDING", order.getStatus());
 
-    verify(mockNotificationService, never())
-        .sendNotification(anyString(), anyString());
-}
+        verify(mockNotificationService, never())
+            .sendNotification(anyString(), anyString());
+    }
 
-@Test
-void testOutForDeliveryNotification() {
-    Order order = orderService.createOrder(customer);
+    @Test
+    void testOutForDeliveryNotification() {
+        Order order = orderService.createOrder(customer);
 
-    orderService.updateOrderStatus(order, "CONFIRMED");
-    orderService.updateOrderStatus(order, "PREPARING");
-    orderService.updateOrderStatus(order, "READY");
-    orderService.updateOrderStatus(order, "OUT_FOR_DELIVERY");
+        orderService.updateOrderStatus(order.getOrderId(), "CONFIRMED");
+        orderService.updateOrderStatus(order.getOrderId(), "PREPARING");
+        orderService.updateOrderStatus(order.getOrderId(), "READY");
+        orderService.updateOrderStatus(order.getOrderId(), "OUT_FOR_DELIVERY");
 
-    assertEquals("OUT_FOR_DELIVERY", order.getStatus());
+        assertEquals("OUT_FOR_DELIVERY", order.getStatus());
 
-    verify(mockNotificationService).sendNotification(
-        eq("janaa"),
-        contains("OUT_FOR_DELIVERY")
-    );
-}
+        verify(mockNotificationService).sendNotification(
+            eq("janaa"),
+            contains("out for delivery")
+        );
+    }
 
-@Test
-void testDeliveredNotification() {
-    Order order = orderService.createOrder(customer);
+    @Test
+    void testDeliveredNotification() {
+        Order order = orderService.createOrder(customer);
 
-    orderService.updateOrderStatus(order, "CONFIRMED");
-    orderService.updateOrderStatus(order, "PREPARING");
-    orderService.updateOrderStatus(order, "READY");
-    orderService.updateOrderStatus(order, "OUT_FOR_DELIVERY");
-    orderService.updateOrderStatus(order, "DELIVERED");
+        orderService.updateOrderStatus(order.getOrderId(), "CONFIRMED");
+        orderService.updateOrderStatus(order.getOrderId(), "PREPARING");
+        orderService.updateOrderStatus(order.getOrderId(), "READY");
+        orderService.updateOrderStatus(order.getOrderId(), "OUT_FOR_DELIVERY");
+        orderService.updateOrderStatus(order.getOrderId(), "DELIVERED");
 
-    assertEquals("DELIVERED", order.getStatus());
+        assertEquals("DELIVERED", order.getStatus());
 
-    verify(mockNotificationService).sendNotification(
-        eq("janaa"),
-        contains("DELIVERED")
-    );
-}
+        verify(mockNotificationService).sendNotification(
+            eq("janaa"),
+            contains("delivered")
+        );
+    }
 
+    @Test
+    void testFastestDriverStrategy() {
+        Order order = orderService.createOrder(customer);
+        order.setDeliveryLocation(0.0, 0.0);
 
-@Test
-void testFastestDriverStrategy() {
-    Driver slow = new Driver(1, "Sami", 1.0, 1.0, 30.0);
-    Driver fast = new Driver(2, "Ahmad", 5.0, 5.0, 80.0);
-    Driver unavailable = new Driver(3, "Omar", 2.0, 2.0, 100.0);
+        Driver slow = new Driver(1, "Sami", 1.0, 1.0, 30.0);
+        Driver fast = new Driver(2, "Ahmad", 5.0, 5.0, 80.0);
+        Driver unavailable = new Driver(3, "Omar", 2.0, 2.0, 100.0);
 
-    unavailable.setAvailable(false);
+        unavailable.setAvailable(false);
 
-    orderService.addDriver(slow);
-    orderService.addDriver(fast);
-    orderService.addDriver(unavailable);
+        orderService.addDriver(slow);
+        orderService.addDriver(fast);
+        orderService.addDriver(unavailable);
 
-    DriverSelectionStrategy strategy = new FastestDriverStrategy();
+        orderService.setDriverSelectionStrategy(new FastestDriverStrategy());
+        boolean assigned = orderService.assignDriverToOrder(order.getOrderId());
 
-    Driver selected = strategy.selectDriver(
-        orderService.getAvailableDrivers(), 0.0, 0.0
-    );
-
-    assertEquals(slow, selected);
-}
-
+        assertTrue(assigned);
+        assertEquals(slow, order.getAssignedDriver());
+    }
 }

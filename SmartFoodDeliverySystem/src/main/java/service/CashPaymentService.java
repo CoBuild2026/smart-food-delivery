@@ -1,4 +1,3 @@
-
 package service;
 
 import domain.Order;
@@ -17,7 +16,7 @@ public class CashPaymentService implements PaymentService {
             return false;
         }
 
-        Order order = orderService.findOrderById(orderId);
+        Order order = orderService.getOrder(orderId); // أو findOrderById حسب المعرف عندك
 
         if (order == null || order.isPaid()) {
             return false;

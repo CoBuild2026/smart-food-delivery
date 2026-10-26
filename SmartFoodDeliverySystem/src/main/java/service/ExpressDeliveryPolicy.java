@@ -9,9 +9,7 @@ public class ExpressDeliveryPolicy implements DeliveryPolicy {
         this.expressFee = 10.0; // رسم توصيل سريع ثابت
     }
 
-    public ExpressDeliveryPolicy(double expressFee) {
-        this.expressFee = expressFee;
-    }
+
 
     @Override
     public double calculateDeliveryFee(Order order) {
