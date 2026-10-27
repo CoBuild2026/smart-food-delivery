@@ -1,5 +1,7 @@
 package service;
 
+import domain.BicycleDriver;
+import domain.CarDriver;
 import domain.Driver;
 import domain.Order;
 import domain.User;
@@ -29,14 +31,13 @@ public class DriverAndNotificationTest {
     @Test
     void testAssignNearestDriverSuccessfully() {
         Order order = orderService.createOrder(customer);
-        order.setDeliveryLocation(10.0, 10.0);
 
-        Driver d1 = new Driver(1, "Sami", 12.0, 10.0); 
-        Driver d2 = new Driver(2, "Ahmad", 20.0, 20.0); 
+        Driver d1 = new BicycleDriver(1, "Sami", 12.0, 10.0); 
+        Driver d2 = new CarDriver(2, "Ahmad", 20.0, 20.0); 
         orderService.addDriver(d1);
         orderService.addDriver(d2);
 
-        orderService.setDriverSelectionStrategy(new NearestDriverStrategy());
+        orderService.setDriverSelectionStrategy(new NearestAvailableDriverStrategy());
         boolean assigned = orderService.assignDriverToOrder(order.getOrderId());
 
         assertTrue(assigned);
@@ -53,13 +54,12 @@ public class DriverAndNotificationTest {
     @Test
     void testAssignDriverFailsWhenNoDriversAvailable() {
         Order order = orderService.createOrder(customer);
-        order.setDeliveryLocation(5.0, 5.0);
 
-        Driver d1 = new Driver(1, "Sami", 0.0, 0.0);
+        Driver d1 = new BicycleDriver(1, "Sami", 0.0, 0.0);
         d1.setAvailable(false);  
         orderService.addDriver(d1);
 
-        orderService.setDriverSelectionStrategy(new NearestDriverStrategy());
+        orderService.setDriverSelectionStrategy(new NearestAvailableDriverStrategy());
         boolean assigned = orderService.assignDriverToOrder(order.getOrderId());
 
         assertFalse(assigned);
@@ -131,13 +131,12 @@ public class DriverAndNotificationTest {
     }
 
     @Test
-    void testFastestDriverStrategy() {
+    void testNearestDriverStrategyWithMultipleDrivers() {
         Order order = orderService.createOrder(customer);
-        order.setDeliveryLocation(0.0, 0.0);
 
-        Driver slow = new Driver(1, "Sami", 1.0, 1.0, 30.0);
-        Driver fast = new Driver(2, "Ahmad", 5.0, 5.0, 80.0);
-        Driver unavailable = new Driver(3, "Omar", 2.0, 2.0, 100.0);
+        Driver slow = new BicycleDriver(1, "Sami", 1.0, 1.0);
+        Driver fast = new CarDriver(2, "Ahmad", 5.0, 5.0);
+        Driver unavailable = new CarDriver(3, "Omar", 2.0, 2.0);
 
         unavailable.setAvailable(false);
 
@@ -145,7 +144,7 @@ public class DriverAndNotificationTest {
         orderService.addDriver(fast);
         orderService.addDriver(unavailable);
 
-        orderService.setDriverSelectionStrategy(new FastestDriverStrategy());
+        orderService.setDriverSelectionStrategy(new NearestAvailableDriverStrategy());
         boolean assigned = orderService.assignDriverToOrder(order.getOrderId());
 
         assertTrue(assigned);

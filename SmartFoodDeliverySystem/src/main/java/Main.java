@@ -1,16 +1,19 @@
+import domain.BicycleDriver;
+import domain.CarDriver;
 import domain.Driver;
 import domain.MenuItem;
 import domain.Order;
 import domain.User;
 import service.DeliveryPolicy;
 import service.FreeOverThresholdPolicy;
+import service.NearestAvailableDriverStrategy;
 import service.NotificationService;
 import service.OrderService;
 import service.StandardDeliveryPolicy;
 
 public class Main {
     public static void main(String[] args) { 
-        System.out.println("=== Testing Smart Food Delivery System (Sprint 3) ===");
+        System.out.println("=== Testing Smart Food Delivery System (Sprint 5 Integration) ===");
 
         // 1. إنشاء خدمة الإشعارات وخدمة الطلبات
         NotificationService notificationService = (username, message) -> 
@@ -42,23 +45,23 @@ public class Main {
         System.out.println("Standard Delivery Fee: $" + feeStandard);
         System.out.println("Free Over $30 Policy Fee: $" + feeFree + " (Total Price was: $" + order1.getTotalPrice() + ")");
 
-        // 4. اختبار إضافة السائق وتعيينه (Sprint 3 Feature)
-        System.out.println("\n--- Driver Assignment Test (Sprint 3) ---");
-        Driver driver = new Driver(1, "Ahmad", 10.0, 10.0);
-        orderService.addDriver(driver);
+        // 4. اختبار إضافة السائق وتعيينه (Sprint 5 Polymorphism & Strategy)
+        System.out.println("\n--- Driver Assignment Test (Sprint 5) ---");
+        
+        // استخدام أحد Subclasses المحددة في Sprint 5 بدلاً من Abstract Driver
+        Driver driver1 = new BicycleDriver(1, "Ahmad", 1.0, 1.0);
+        Driver driver2 = new CarDriver(2, "Khaled", 10.0, 10.0);
+        
+        orderService.addDriver(driver1);
+        orderService.addDriver(driver2);
 
-        // استخدام استراتيجية تحديد السائق
-        orderService.setDriverSelectionStrategy(new service.DriverSelectionStrategy() {
-            @Override
-            public Driver selectDriver(Order order, java.util.List<Driver> drivers) {
-                return drivers.isEmpty() ? null : drivers.get(0);
-            }
-        });
+        // تعيين استراتيجية اختيار السائقين الجديدة
+        orderService.setDriverSelectionStrategy(new NearestAvailableDriverStrategy());
 
         boolean driverAssigned = orderService.assignDriverToOrder(order1.getOrderId());
         System.out.println("Driver Assigned Successfully? " + driverAssigned);
 
-        // 5. اختبار تغيير حالة الطلب والإشعارات (Sprint 3 Feature)
+        // 5. اختبار تغيير حالة الطلب والإشعارات
         System.out.println("\n--- Status Updates & Notifications Test ---");
         orderService.updateOrderStatus(order1.getOrderId(), "CONFIRMED");
         orderService.updateOrderStatus(order1.getOrderId(), "OUT_FOR_DELIVERY");

@@ -1,7 +1,6 @@
-
 package domain;
 
-public class Driver {
+public abstract class Driver {
     private int driverId;
     private String name;
     private boolean isAvailable;
@@ -13,8 +12,7 @@ public class Driver {
         this(driverId, name, locationX, locationY, 1.0);
     }
 
-    public Driver(int driverId, String name, double locationX,
-                  double locationY, double speed) {
+    public Driver(int driverId, String name, double locationX, double locationY, double speed) {
         this.driverId = driverId;
         this.name = name;
         this.isAvailable = true;
@@ -56,4 +54,7 @@ public class Driver {
         double dy = this.locationY - targetY;
         return Math.sqrt(dx * dx + dy * dy);
     }
+
+    // Polymorphic Rule Check (US5.4)
+    public abstract boolean canAcceptDelivery(double distanceKm, double orderWeightKg);
 }

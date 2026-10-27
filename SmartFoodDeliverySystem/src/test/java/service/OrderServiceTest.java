@@ -1,10 +1,10 @@
 package service;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
-
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
+import domain.BicycleDriver;
 import domain.Driver;
 import domain.MenuItem;
 import domain.Order;
@@ -38,7 +39,7 @@ public class OrderServiceTest {
     }
 
     // =========================================================================
-    // Sprint 2 Existing Tests (كما هي تماماً بدون تغيير)
+    // Sprint 2 Existing Tests
     // =========================================================================
 
     @Test
@@ -58,11 +59,9 @@ public class OrderServiceTest {
     @Test
     @DisplayName("US2.2: Prevent empty orders or unavailable items")
     public void testPreventInvalidOrders() {
-        // فحص منع السلة الفارغة
         Order emptyOrder = orderService.createOrder(customer);
         assertFalse(orderService.placeOrder(emptyOrder));
 
-        // فحص منع العناصر غير المتاحة
         Order invalidOrder = orderService.createOrder(customer);
         MenuItem unavailableItem = new MenuItem("M3", "Sushi", 15.00, false);
         invalidOrder.addItem(unavailableItem);
@@ -94,12 +93,10 @@ public class OrderServiceTest {
     @Test
     @DisplayName("US2.3: Enforce Minimum Order Value Validation")
     public void testDeliveryPoliciesValidation() {
-        // فحص إرجاع false إذا كان المجموع أقل من الحد الأدنى (10.0)
         Order lowValueOrder = orderService.createOrder(customer);
         lowValueOrder.addItem(new MenuItem("M4", "Fries", 5.00, true));
         assertFalse(orderService.placeOrder(lowValueOrder));
 
-        // فحص قبول الطلب إذا تجاوز الحد الأدنى
         Order validOrder = orderService.createOrder(customer);
         validOrder.addItem(new MenuItem("M1", "Burger", 15.00, true));
         assertTrue(orderService.placeOrder(validOrder));
@@ -109,34 +106,33 @@ public class OrderServiceTest {
     @DisplayName("US2.4: Cancel pending order vs preparing order")
     public void testCancelOrderRules() {
         Order order = orderService.createOrder(customer);
-        
-        // 1. إلغاء الطلب وهو PENDING
+
         boolean cancelled = orderService.cancelOrder(order.getOrderId());
         assertTrue(cancelled);
         assertEquals("CANCELLED", order.getStatus());
 
-        // 2. منع إلغاء الطلب إذا أصبح بمرحلة PREPARING
         Order order2 = orderService.createOrder(customer);
-        order2.updateStatus("CONFIRMED"); // أو الحالة المباشرة المسموحة قبل PREPARING
+        order2.updateStatus("CONFIRMED");
         order2.updateStatus("PREPARING");
         boolean cancelPreparing = orderService.cancelOrder(order2.getOrderId());
         assertFalse(cancelPreparing);
     }
 
     // =========================================================================
-    // Sprint 3 New Tests (إضافات جديدة لغايات تعيين السائق والإشعارات)
+    // Sprint 5 Driver Assignment & Notifications Tests
     // =========================================================================
 
     @Test
     @DisplayName("US3.1 & US3.2: Assign available driver using selection strategy")
     public void testAssignDriverSuccess() {
         Order order = orderService.createOrder(customer);
-        order.setDeliveryLocation(10.0, 10.0);
 
-        Driver driver = new Driver(1, "Ahmad", 12.0, 10.0);
+        // استخدام BicycleDriver (Concrete Class) بدلاً من Abstract Driver
+        Driver driver = new BicycleDriver(1, "Ahmad", 12.0, 10.0);
         orderService.addDriver(driver);
 
-        orderService.setDriverSelectionStrategy(new NearestDriverStrategy());
+        // استخدام NearestAvailableDriverStrategy
+        orderService.setDriverSelectionStrategy(new NearestAvailableDriverStrategy());
 
         boolean assigned = orderService.assignDriverToOrder(order.getOrderId());
 
@@ -150,11 +146,11 @@ public class OrderServiceTest {
     @DisplayName("US3.2: Reject driver assignment when no driver is available")
     public void testAssignDriverNoAvailableDriver() {
         Order order = orderService.createOrder(customer);
-        Driver driver = new Driver(1, "Ahmad", 12.0, 10.0);
+        Driver driver = new BicycleDriver(1, "Ahmad", 12.0, 10.0);
         driver.setAvailable(false);
         orderService.addDriver(driver);
 
-        orderService.setDriverSelectionStrategy(new NearestDriverStrategy());
+        orderService.setDriverSelectionStrategy(new NearestAvailableDriverStrategy());
 
         boolean assigned = orderService.assignDriverToOrder(order.getOrderId());
 
