@@ -80,7 +80,7 @@ public class OrderService {
     }
 
     // =========================================================================
-    // Sprint 3: Driver Assignment & Notifications
+    // Sprint 5: Driver Assignment & Notifications
     // =========================================================================
 
     public boolean assignDriverToOrder(int orderId) {
@@ -96,7 +96,12 @@ public class OrderService {
             }
         }
 
-        Driver selectedDriver = driverSelectionStrategy.selectDriver(order, availableDrivers);
+        // التعديل: استدعاء التوقيع المعتمد لسبرنت 5 باستعمال (drivers, distanceKm, orderWeightKg)
+        // مع قيم افتراضية للمسافة والوزن إن لم تكن معرفة داخل كائن الطلب
+        double distanceKm = 3.0; // افتراضي للتجربة
+        double orderWeightKg = 2.0; // افتراضي للتجربة
+
+        Driver selectedDriver = driverSelectionStrategy.selectDriver(availableDrivers, distanceKm, orderWeightKg);
         if (selectedDriver == null) {
             return false;
         }
