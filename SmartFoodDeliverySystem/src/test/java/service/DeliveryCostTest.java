@@ -3,6 +3,7 @@ package service;
 
 import domain.MenuItem;
 import domain.Order;
+import domain.StandardOrder;
 import domain.User;
 import org.junit.jupiter.api.Test;
 
@@ -14,7 +15,7 @@ public class DeliveryCostTest {
     public void testDeliveryFeeBasedOnDistance() {
         User customer = new User("Sujood", "pass123", "CUSTOMER");
 
-        Order order = new Order(customer);
+        Order order = new StandardOrder(customer);
         order.addItem(new MenuItem("M1", "Burger", 20.0, true));
 
         order.setDeliveryDistance(4.0);
@@ -33,7 +34,7 @@ public class DeliveryCostTest {
     public void testZeroDistance() {
         User customer = new User("Sujood", "pass123", "CUSTOMER");
 
-        Order order = new Order(customer);
+        Order order = new StandardOrder(customer);
         order.setDeliveryDistance(0.0);
 
         DeliveryPolicy policy =

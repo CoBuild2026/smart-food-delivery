@@ -29,7 +29,11 @@ public class AuthServiceTest {
         boolean result = authService.login("customer1", "wrongpass");
         assertFalse(result);
     }
-
+    @Test
+    void testValidManagerLogin() {
+        boolean result = authService.login("manager1", "admin123");
+        assertTrue(result);
+    }
     @Test
     void testNonExistingUser() {
         boolean result = authService.login("unknownUser", "pass123");

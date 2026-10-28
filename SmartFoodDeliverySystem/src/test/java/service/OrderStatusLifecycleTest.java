@@ -2,6 +2,7 @@ package service;
 
 import domain.MenuItem;
 import domain.Order;
+import domain.StandardOrder;
 import domain.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -16,7 +17,7 @@ public class OrderStatusLifecycleTest {
     @BeforeEach
     public void setUp() {
         User customer = new User("Sujood", "pass123", "CUSTOMER");
-        order = new Order(customer);
+        order = new StandardOrder(customer);
         order.addItem(new MenuItem("M1", "Burger", 10.0, true));
     }
 

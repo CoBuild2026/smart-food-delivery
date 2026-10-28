@@ -3,8 +3,11 @@ package service;
 import domain.Driver;
 import domain.MenuItem;
 import domain.Order;
+import domain.StandardOrder;
+import domain.ExpressOrder;
+import domain.ScheduledOrder;
 import domain.User;
-
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -17,11 +20,16 @@ public class OrderService {
     private DeliveryPolicy deliveryPolicy;
     private DriverSelectionStrategy driverSelectionStrategy;
     private double minimumOrderValue = 0.0;
+    private DateTimeService dateTimeService = new SystemDateTimeService();
 
+   
     public OrderService(NotificationService notificationService) {
         this.notificationService = notificationService;
     }
-
+    public OrderService(NotificationService notificationService, DateTimeService dateTimeService) {
+        this.notificationService = notificationService;
+        this.dateTimeService = dateTimeService;
+    }
     public void setDeliveryPolicy(DeliveryPolicy deliveryPolicy) {
         this.deliveryPolicy = deliveryPolicy;
     }
@@ -39,7 +47,21 @@ public class OrderService {
     }
 
     public Order createOrder(User customer) {
-        Order order = new Order(customer);
+        return createOrder("STANDARD", customer, null);
+    }
+
+    public Order createOrder(String type, User customer, LocalDateTime scheduledTime) {
+        Order order;
+        switch (type) {
+            case "EXPRESS":
+                order = new ExpressOrder(customer);
+                break;
+            case "SCHEDULED":
+                order = new ScheduledOrder(customer, scheduledTime);
+                break;
+            default:
+                order = new StandardOrder(customer);
+        }
         orders.put(order.getOrderId(), order);
         return order;
     }
@@ -52,7 +74,11 @@ public class OrderService {
         if (order == null || order.getItems().isEmpty()) {
             return false;
         }
-
+        try {
+            order.validate(dateTimeService.now());
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
         for (MenuItem item : order.getItems()) {
             if (item == null || !item.isAvailable() || item.getPrice() < 0) {
                 return false;
