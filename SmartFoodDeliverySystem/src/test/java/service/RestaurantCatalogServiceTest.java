@@ -53,4 +53,23 @@ class RestaurantCatalogServiceTest {
         List<MenuItem> availableItems = catalogService.getAvailableMenuItems(openRestaurant);
         assertEquals(8.50, availableItems.get(0).getPrice());
     }
+    @Test
+    void testClosedRestaurantWithMenuIsNotDisplayed() {
+        closedRestaurant.addMenuItem(
+            new MenuItem("M3", "Pizza", 10.0, true)
+        );
+
+        List<Restaurant> restaurants =
+            catalogService.getAvailableRestaurants();
+
+        assertFalse(restaurants.contains(closedRestaurant));
+    }
+    @Test
+    void testGetAvailableMenuItemsWithNullRestaurant() {
+        List<MenuItem> items =
+            catalogService.getAvailableMenuItems(null);
+
+        assertNotNull(items);
+        assertTrue(items.isEmpty());
+    }
 }

@@ -1,9 +1,10 @@
 package domain;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-public class Order {
+public abstract class Order {
     private static int idCounter = 1;
 
     private int orderId;
@@ -18,12 +19,36 @@ public class Order {
     private double deliveryX;
     private double deliveryY;
 
-    public Order(User customer) {
+    protected Order(User customer) {
         this.orderId = idCounter++;
         this.customer = customer;
         this.items = new ArrayList<>();
         this.status = "PENDING";
         this.totalPrice = 0.0;
+    }
+
+    /**
+     * Returns the order type name (STANDARD, EXPRESS, SCHEDULED).
+     *
+     * @return the order type
+     */
+    public abstract String getOrderType();
+
+    /**
+     * Extra fee specific to the order type. Default is no extra fee.
+     *
+     * @return the extra fee
+     */
+    public double calculateExtraFee() {
+        return 0.0;
+    }
+
+    /**
+     * Type-specific validation. Default is nothing extra to check.
+     *
+     * @param now the current date/time (passed in so it can be mocked in tests)
+     */
+    public void validate(LocalDateTime now) {
     }
 
     public void addItem(MenuItem item) {
@@ -124,7 +149,7 @@ public class Order {
     }
 
     public double getFinalTotal() {
-        return totalPrice + deliveryFee;
+        return totalPrice + deliveryFee + calculateExtraFee();
     }
     public Driver getAssignedDriver() {
         return assignedDriver;
