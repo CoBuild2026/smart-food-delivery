@@ -12,24 +12,30 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Observable;
 
-public class OrderService {
+@SuppressWarnings("deprecation")
+public class OrderService extends Observable {
     private Map<Integer, Order> orders = new HashMap<>();
     private List<Driver> drivers = new ArrayList<>();
     private NotificationService notificationService;
     private DeliveryPolicy deliveryPolicy;
     private DriverSelectionStrategy driverSelectionStrategy;
     private double minimumOrderValue = 0.0;
-    private DateTimeService dateTimeService = new SystemDateTimeService();
+    private DateTimeService dateTimeService;
 
-   
     public OrderService(NotificationService notificationService) {
-        this.notificationService = notificationService;
+        this(notificationService, new SystemDateTimeService());
     }
+
     public OrderService(NotificationService notificationService, DateTimeService dateTimeService) {
         this.notificationService = notificationService;
         this.dateTimeService = dateTimeService;
+        if (notificationService != null) {
+            this.addObserver(new OrderNotificationObserver(notificationService));
+        }
     }
+
     public void setDeliveryPolicy(DeliveryPolicy deliveryPolicy) {
         this.deliveryPolicy = deliveryPolicy;
     }
@@ -105,10 +111,6 @@ public class OrderService {
         return order.cancelOrder();
     }
 
-    // =========================================================================
-    // Sprint 5: Driver Assignment & Notifications
-    // =========================================================================
-
     public boolean assignDriverToOrder(int orderId) {
         Order order = orders.get(orderId);
         if (order == null || driverSelectionStrategy == null) {
@@ -122,10 +124,8 @@ public class OrderService {
             }
         }
 
-        // التعديل: استدعاء التوقيع المعتمد لسبرنت 5 باستعمال (drivers, distanceKm, orderWeightKg)
-        // مع قيم افتراضية للمسافة والوزن إن لم تكن معرفة داخل كائن الطلب
-        double distanceKm = 3.0; // افتراضي للتجربة
-        double orderWeightKg = 2.0; // افتراضي للتجربة
+        double distanceKm = 3.0; 
+        double orderWeightKg = 2.0; 
 
         Driver selectedDriver = driverSelectionStrategy.selectDriver(availableDrivers, distanceKm, orderWeightKg);
         if (selectedDriver == null) {
@@ -137,7 +137,7 @@ public class OrderService {
 
         if (notificationService != null && order.getCustomer() != null) {
             notificationService.sendNotification(
-                order.getCustomer().getUsername(),
+            		order.getCustomer().getContactAddress(),
                 "Driver " + selectedDriver.getName() + " has been assigned to your order #" + order.getOrderId()
             );
         }
@@ -152,15 +152,9 @@ public class OrderService {
         }
 
         boolean updated = order.updateStatus(newStatus);
-        if (updated && notificationService != null && order.getCustomer() != null) {
-            String username = order.getCustomer().getUsername();
-            notificationService.sendNotification(username, "Order #" + order.getOrderId() + " status changed to: " + newStatus);
-
-            if ("OUT_FOR_DELIVERY".equals(newStatus)) {
-                notificationService.sendNotification(username, "Your order #" + order.getOrderId() + " is out for delivery!");
-            } else if ("DELIVERED".equals(newStatus)) {
-                notificationService.sendNotification(username, "Your order #" + order.getOrderId() + " has been delivered!");
-            }
+        if (updated) {
+            setChanged();
+            notifyObservers(order);
         }
 
         return updated;
