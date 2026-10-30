@@ -1,36 +1,44 @@
 package service;
 
 import domain.Driver;
+import domain.ExpressOrder;
 import domain.MenuItem;
 import domain.Order;
-import domain.StandardOrder;
-import domain.ExpressOrder;
 import domain.ScheduledOrder;
+import domain.StandardOrder;
 import domain.User;
+import repository.InMemoryOrderRepository;
+import repository.OrderRepository;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Observable;
 
 @SuppressWarnings("deprecation")
 public class OrderService extends Observable {
-    private Map<Integer, Order> orders = new HashMap<>();
     private List<Driver> drivers = new ArrayList<>();
     private NotificationService notificationService;
     private DeliveryPolicy deliveryPolicy;
     private DriverSelectionStrategy driverSelectionStrategy;
     private double minimumOrderValue = 0.0;
     private DateTimeService dateTimeService;
+    private OrderRepository orderRepository;
 
     public OrderService(NotificationService notificationService) {
         this(notificationService, new SystemDateTimeService());
     }
 
     public OrderService(NotificationService notificationService, DateTimeService dateTimeService) {
+        this(notificationService, dateTimeService, new InMemoryOrderRepository());
+    }
+
+    public OrderService(NotificationService notificationService,
+                        DateTimeService dateTimeService,
+                        OrderRepository orderRepository) {
         this.notificationService = notificationService;
         this.dateTimeService = dateTimeService;
+        this.orderRepository = orderRepository;
         if (notificationService != null) {
             this.addObserver(new OrderNotificationObserver(notificationService));
         }
@@ -68,12 +76,12 @@ public class OrderService extends Observable {
             default:
                 order = new StandardOrder(customer);
         }
-        orders.put(order.getOrderId(), order);
+        orderRepository.save(order);
         return order;
     }
 
     public Order getOrder(int orderId) {
-        return orders.get(orderId);
+        return orderRepository.findById(orderId).orElse(null);
     }
 
     public boolean placeOrder(Order order) {
@@ -100,19 +108,24 @@ public class OrderService extends Observable {
             order.setDeliveryFee(fee);
         }
 
+        orderRepository.save(order);
         return true;
     }
 
     public boolean cancelOrder(int orderId) {
-        Order order = orders.get(orderId);
+        Order order = orderRepository.findById(orderId).orElse(null);
         if (order == null) {
             return false;
         }
-        return order.cancelOrder();
+        boolean cancelled = order.cancelOrder();
+        if (cancelled) {
+            orderRepository.save(order);
+        }
+        return cancelled;
     }
 
     public boolean assignDriverToOrder(int orderId) {
-        Order order = orders.get(orderId);
+        Order order = orderRepository.findById(orderId).orElse(null);
         if (order == null || driverSelectionStrategy == null) {
             return false;
         }
@@ -124,8 +137,8 @@ public class OrderService extends Observable {
             }
         }
 
-        double distanceKm = 3.0; 
-        double orderWeightKg = 2.0; 
+        double distanceKm = 3.0;
+        double orderWeightKg = 2.0;
 
         Driver selectedDriver = driverSelectionStrategy.selectDriver(availableDrivers, distanceKm, orderWeightKg);
         if (selectedDriver == null) {
@@ -134,10 +147,11 @@ public class OrderService extends Observable {
 
         selectedDriver.setAvailable(false);
         order.setAssignedDriver(selectedDriver);
+        orderRepository.save(order);
 
         if (notificationService != null && order.getCustomer() != null) {
             notificationService.sendNotification(
-            		order.getCustomer().getContactAddress(),
+                order.getCustomer().getContactAddress(),
                 "Driver " + selectedDriver.getName() + " has been assigned to your order #" + order.getOrderId()
             );
         }
@@ -146,13 +160,14 @@ public class OrderService extends Observable {
     }
 
     public boolean updateOrderStatus(int orderId, String newStatus) {
-        Order order = orders.get(orderId);
+        Order order = orderRepository.findById(orderId).orElse(null);
         if (order == null) {
             return false;
         }
 
         boolean updated = order.updateStatus(newStatus);
         if (updated) {
+            orderRepository.save(order);
             setChanged();
             notifyObservers(order);
         }
