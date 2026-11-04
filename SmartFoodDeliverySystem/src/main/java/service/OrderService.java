@@ -137,8 +137,9 @@ public class OrderService extends Observable {
             }
         }
 
-        double distanceKm = 3.0;
-        double orderWeightKg = 2.0;
+        // قراءة المسافة والوزن الحقيقيين من كائن الطلب
+        double distanceKm = order.getDeliveryDistance();
+        double orderWeightKg = order.getOrderWeightKg();
 
         Driver selectedDriver = driverSelectionStrategy.selectDriver(availableDrivers, distanceKm, orderWeightKg);
         if (selectedDriver == null) {

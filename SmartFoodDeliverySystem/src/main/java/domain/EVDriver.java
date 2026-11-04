@@ -19,6 +19,10 @@ public class EVDriver extends Driver {
 
     @Override
     public boolean canAcceptDelivery(double distanceKm, double orderWeightKg) {
-        return isAvailable() && batteryLevel >= MIN_BATTERY_REQUIRED;
+        // حساب الاستهلاك: 2% لكل كم + 1% لكل كغم
+        double estimatedConsumption = (distanceKm * 2.0) + (orderWeightKg * 1.0);
+        double remainingBattery = batteryLevel - estimatedConsumption;
+        
+        return isAvailable() && remainingBattery >= MIN_BATTERY_REQUIRED;
     }
 }
