@@ -3,6 +3,13 @@ package domain;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+/**
+ * Represents an Order entity in the Smart Food Delivery System (Version 1.3).
+ * Updated to support dynamic delivery distance and order weight calculations.
+ * 
+ * @author jana (Version 1.3)
+ * @version 1.3
+ */
 
 public abstract class Order {
     private static int idCounter = 1;
@@ -14,6 +21,8 @@ public abstract class Order {
     private double totalPrice;
     private double deliveryDistance;
     private double deliveryFee;
+    private double finalTotal;
+    private double orderWeightKg = 1.0; // وزن افتراضي للطلب
     
     private Driver assignedDriver;
     private double deliveryX;
@@ -60,14 +69,22 @@ public abstract class Order {
             return; 
         }
         
+        // فحص إذا كان العنصر موجوداً مسبقاً في القائمة لتفادي التكرار
+        for (MenuItem existingItem : items) {
+            if (existingItem.getName() != null && existingItem.getName().equalsIgnoreCase(item.getName())) {
+                calculateTotal();
+                return;
+            }
+        }
+
         this.items.add(item);
         calculateTotal();
     }
 
     public void removeItem(MenuItem item) {
-    	if ("CANCELLED".equals(this.status) || "DELIVERED".equals(this.status)) {
-    	    return;
-    	}
+        if ("CANCELLED".equals(this.status) || "DELIVERED".equals(this.status)) {
+            return;
+        }
         this.items.remove(item);
         calculateTotal();
     }
@@ -128,10 +145,22 @@ public abstract class Order {
     public void setTotalPrice(double totalPrice) {
         this.totalPrice = totalPrice;
     }
+    /**
+     * Gets the total delivery distance in kilometers.
+     * 
+     * @return delivery distance in km
+     * @author jana (Version 1.3)
+     */
     public double getDeliveryDistance() {
         return deliveryDistance;
     }
 
+    /**
+     * Gets the total delivery distance in kilometers.
+     * 
+     * @return delivery distance in km
+     * @author jana (Version 1.3)
+     */
     public void setDeliveryDistance(double deliveryDistance) {
         if (deliveryDistance >= 0) {
             this.deliveryDistance = deliveryDistance;
@@ -149,8 +178,43 @@ public abstract class Order {
     }
 
     public double getFinalTotal() {
+        if (finalTotal > 0) {
+            return finalTotal;
+        }
         return totalPrice + deliveryFee + calculateExtraFee();
     }
+    /**
+     * Sets the final calculated total for the order.
+     * 
+     * @param finalTotal final order total amount
+     * @author jana (Version 1.3)
+     */
+    public void setFinalTotal(double finalTotal) {
+        this.finalTotal = finalTotal;
+    }
+
+    /**
+     * Gets the order weight in kilograms.
+     * 
+     * @return order weight in kg
+     * @author jana (Version 1.3)
+     */
+    public double getOrderWeightKg() {
+        return orderWeightKg;
+    }
+
+    /**
+     * Sets the order weight in kilograms for EV driver dynamic calculations.
+     * 
+     * @param orderWeightKg order weight in kg
+     * @author jana (Version 1.3)
+     */
+    public void setOrderWeightKg(double orderWeightKg) {
+        if (orderWeightKg >= 0) {
+            this.orderWeightKg = orderWeightKg;
+        }
+    }
+
     public Driver getAssignedDriver() {
         return assignedDriver;
     }
@@ -170,6 +234,10 @@ public abstract class Order {
     public void setDeliveryLocation(double x, double y) {
         this.deliveryX = x;
         this.deliveryY = y;
+    }
+
+    public String getDeliveryAddress() {
+        return "X: " + deliveryX + ", Y: " + deliveryY;
     }
 
     @Override
