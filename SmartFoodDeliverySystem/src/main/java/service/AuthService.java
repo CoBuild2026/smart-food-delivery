@@ -22,22 +22,30 @@ public class AuthService {
         this.userRepository = userRepository;
     }
 
+    public AuthService() {
+        this.userRepository = new InMemoryUserRepository();
+    }
+
     public void register(User user) {
         if (user != null && user.getUsername() != null) {
             userRepository.save(user);
         }
     }
 
-    public boolean login(String username, String password) {
-        if (username == null || password == null) return false;
-        
+    public User login(String username, String password) {
+        if (username == null || password == null) {
+            return null;
+        }
+
         Optional<User> userOpt = userRepository.findByUsername(username);
-        
+
         if (userOpt.isPresent()) {
             User u = userOpt.get();
-            return u.getPassword().equals(password);
+            if (password.equals(u.getPassword())) {
+                return u;
+            }
         }
-        
-        return false; 
+
+        return null;
     }
 }
