@@ -2,13 +2,15 @@ package domain;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 /**
- * Represents an Order entity in the Smart Food Delivery System (Version 1.3).
+ * Represents an Order entity in the Smart Food Delivery System (Version 1.4).
  * Updated to support dynamic delivery distance and order weight calculations.
  * 
- * @author jana (Version 1.3)
- * @version 1.3
+ * @author sujood 
+ * @version 1.4
  */
 
 public abstract class Order {
@@ -27,6 +29,12 @@ public abstract class Order {
     private Driver assignedDriver;
     private double deliveryX;
     private double deliveryY;
+    private double restaurantX;
+    private double restaurantY;
+    private String addressText;
+    private String restaurantContact;
+    private final Map<MenuItem, Integer> quantities = new IdentityHashMap<>();
+    private boolean invalidQuantity = false;
 
     protected Order(User customer) {
         this.orderId = idCounter++;
@@ -60,25 +68,65 @@ public abstract class Order {
     public void validate(LocalDateTime now) {
     }
 
+    /**
+     * Adds one unit of the given item to the order.
+     *
+     * @param item the menu item to add
+     */
     public void addItem(MenuItem item) {
+        addItem(item, 1);
+    }
+
+    /**
+     * Adds the given quantity of an item to the order. If the item is already
+     * in the order its quantity is increased. A quantity below 1 marks the
+     * order as having an invalid quantity, so it is rejected when placed.
+     *
+     * @param item     the menu item to add
+     * @param quantity how many units to add (must be at least 1)
+     */
+    public void addItem(MenuItem item, int quantity) {
         if ("CANCELLED".equals(this.status) || "DELIVERED".equals(this.status)) {
             return;
         }
-        // فحص سلامة الوجبة: يمنع الوجبات الـ null أو التي سعرها أقل من صفر
         if (item == null || item.getPrice() < 0) {
-            return; 
+            return;
         }
-        
-        // فحص إذا كان العنصر موجوداً مسبقاً في القائمة لتفادي التكرار
+        if (quantity < 1) {
+            this.invalidQuantity = true;
+            return;
+        }
+
         for (MenuItem existingItem : items) {
             if (existingItem.getName() != null && existingItem.getName().equalsIgnoreCase(item.getName())) {
+                quantities.merge(existingItem, quantity, Integer::sum);
                 calculateTotal();
                 return;
             }
         }
 
         this.items.add(item);
+        this.quantities.put(item, quantity);
         calculateTotal();
+    }
+
+    /**
+     * Returns the quantity ordered of the given item.
+     *
+     * @param item the menu item
+     * @return the quantity, or 0 if the item is not in the order
+     */
+    public int getQuantity(MenuItem item) {
+        return quantities.getOrDefault(item, 0);
+    }
+
+    /**
+     * Tells whether an invalid (below 1) quantity was ever supplied.
+     *
+     * @return true if the order contains an invalid quantity
+     */
+    public boolean hasInvalidQuantity() {
+        return invalidQuantity;
     }
 
     public void removeItem(MenuItem item) {
@@ -86,13 +134,14 @@ public abstract class Order {
             return;
         }
         this.items.remove(item);
+        this.quantities.remove(item);
         calculateTotal();
     }
 
     public void calculateTotal() {
         double sum = 0;
         for (MenuItem item : items) {
-            sum += item.getPrice();
+            sum += item.getPrice() * quantities.getOrDefault(item, 1);
         }
         this.totalPrice = sum;
     }
@@ -149,17 +198,17 @@ public abstract class Order {
      * Gets the total delivery distance in kilometers.
      * 
      * @return delivery distance in km
-     * @author jana (Version 1.3)
+     * @author sujood (Version 1.4)
      */
     public double getDeliveryDistance() {
         return deliveryDistance;
     }
 
     /**
-     * Gets the total delivery distance in kilometers.
+     * Sets the total delivery distance in kilometers.
      * 
-     * @return delivery distance in km
-     * @author jana (Version 1.3)
+     * @param deliveryDistance delivery distance in km
+     * @author sujood (Version 1.4)
      */
     public void setDeliveryDistance(double deliveryDistance) {
         if (deliveryDistance >= 0) {
@@ -187,7 +236,7 @@ public abstract class Order {
      * Sets the final calculated total for the order.
      * 
      * @param finalTotal final order total amount
-     * @author jana (Version 1.3)
+     * @author sujood (Version 1.4)
      */
     public void setFinalTotal(double finalTotal) {
         this.finalTotal = finalTotal;
@@ -197,7 +246,7 @@ public abstract class Order {
      * Gets the order weight in kilograms.
      * 
      * @return order weight in kg
-     * @author jana (Version 1.3)
+     * @author sujood (Version 1.4)
      */
     public double getOrderWeightKg() {
         return orderWeightKg;
@@ -207,7 +256,7 @@ public abstract class Order {
      * Sets the order weight in kilograms for EV driver dynamic calculations.
      * 
      * @param orderWeightKg order weight in kg
-     * @author jana (Version 1.3)
+     * @author sujood (Version 1.4)
      */
     public void setOrderWeightKg(double orderWeightKg) {
         if (orderWeightKg >= 0) {
@@ -236,8 +285,74 @@ public abstract class Order {
         this.deliveryY = y;
     }
 
+    /**
+     * Returns the delivery address: the text address when one was set,
+     * otherwise the delivery coordinates.
+     *
+     * @return the delivery address
+     */
     public String getDeliveryAddress() {
+        if (addressText != null) {
+            return addressText;
+        }
         return "X: " + deliveryX + ", Y: " + deliveryY;
+    }
+
+    /**
+     * Sets an optional text delivery address.
+     *
+     * @param addressText the address text
+     */
+    public void setDeliveryAddress(String addressText) {
+        this.addressText = addressText;
+    }
+
+    /**
+     * Checks the delivery address: coordinates must be finite numbers and, if a
+     * text address was set, it must not be blank.
+     *
+     * @return true if the delivery address is valid
+     */
+    public boolean hasValidDeliveryAddress() {
+        boolean coordsOk = Double.isFinite(deliveryX) && Double.isFinite(deliveryY);
+        boolean textOk = addressText == null || !addressText.trim().isEmpty();
+        return coordsOk && textOk;
+    }
+
+    /**
+     * Sets the location of the restaurant preparing this order.
+     *
+     * @param x the restaurant x coordinate (km)
+     * @param y the restaurant y coordinate (km)
+     */
+    public void setRestaurantLocation(double x, double y) {
+        this.restaurantX = x;
+        this.restaurantY = y;
+    }
+    /**
+     * Sets the address (e.g. email) used to notify the restaurant about this order.
+     *
+     * @param restaurantContact the restaurant contact address, or null for none
+     */
+    public void setRestaurantContact(String restaurantContact) {
+        this.restaurantContact = restaurantContact;
+    }
+
+    /**
+     * Returns the address used to notify the restaurant.
+     *
+     * @return the restaurant contact address, or null if none
+     */
+    public String getRestaurantContact() {
+        return restaurantContact;
+    }
+    /**
+     * Returns the straight-line distance between the restaurant and the delivery location.
+     *
+     * @return the distance in km
+     */
+    public double getRestaurantToCustomerDistance() {
+        return Math.hypot(deliveryX - restaurantX, deliveryY - restaurantY);
     }
 
     @Override

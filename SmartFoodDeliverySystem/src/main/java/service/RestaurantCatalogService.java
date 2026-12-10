@@ -11,6 +11,15 @@ public class RestaurantCatalogService {
         this.restaurants = restaurants;
     }
 
+    /**
+     * Returns every restaurant, open or closed (used by managers).
+     *
+     * @return all restaurants
+     */
+    public List<Restaurant> getAllRestaurants() {
+        return new ArrayList<>(restaurants);
+    }
+    
     // US1.2
     public List<Restaurant> getAvailableRestaurants() {
         List<Restaurant> openRestaurants = new ArrayList<>();

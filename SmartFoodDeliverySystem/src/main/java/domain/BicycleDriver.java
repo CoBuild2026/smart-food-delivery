@@ -6,6 +6,9 @@ public class BicycleDriver extends Driver {
     public BicycleDriver(int driverId, String name, double locationX, double locationY) {
         super(driverId, name, locationX, locationY);
     }
+    public BicycleDriver(int driverId, String name, double locationX, double locationY, double speed) {
+        super(driverId, name, locationX, locationY, speed);
+    }
 
     @Override
     public boolean canAcceptDelivery(double distanceKm, double orderWeightKg) {

@@ -8,7 +8,11 @@ public class EVDriver extends Driver {
         super(driverId, name, locationX, locationY);
         this.batteryLevel = batteryLevel;
     }
-
+    public EVDriver(int driverId, String name, double locationX, double locationY,
+            double batteryLevel, double speed) {
+super(driverId, name, locationX, locationY, speed);
+this.batteryLevel = batteryLevel;
+}
     public double getBatteryLevel() {
         return batteryLevel;
     }

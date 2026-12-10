@@ -7,7 +7,8 @@ public abstract class Driver {
     private double locationX;
     private double locationY;
     private double speed;
-
+    private String contactAddress;
+    
     public Driver(int driverId, String name, double locationX, double locationY) {
         this(driverId, name, locationX, locationY, 1.0);
     }
@@ -45,6 +46,18 @@ public abstract class Driver {
         return locationY;
     }
 
+    public String getContactAddress() {
+        return contactAddress;
+    }
+
+    /**
+     * Sets the address used to notify this driver.
+     *
+     * @param contactAddress the contact address (e.g. email)
+     */
+    public void setContactAddress(String contactAddress) {
+        this.contactAddress = contactAddress;
+    }
     public double getSpeed() {
         return speed;
     }

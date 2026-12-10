@@ -22,6 +22,7 @@ public class OrderService extends Observable {
     private DeliveryPolicy deliveryPolicy;
     private DriverSelectionStrategy driverSelectionStrategy;
     private double minimumOrderValue = 0.0;
+    private double maxDeliveryRadiusKm = Double.POSITIVE_INFINITY;
     private DateTimeService dateTimeService;
     private OrderRepository orderRepository;
 
@@ -56,6 +57,23 @@ public class OrderService extends Observable {
         this.minimumOrderValue = minimumOrderValue;
     }
 
+    /**
+     * Sets the delivery zone as a maximum straight-line distance between the
+     * restaurant and the customer. Orders beyond it are rejected.
+     *
+     * @param maxDeliveryRadiusKm the maximum delivery radius in km
+     */
+    public void setMaxDeliveryRadius(double maxDeliveryRadiusKm) {
+        this.maxDeliveryRadiusKm = maxDeliveryRadiusKm;
+    }
+    /**
+     * Returns a copy of the registered drivers.
+     *
+     * @return the drivers
+     */
+    public List<Driver> getDrivers() {
+        return new ArrayList<>(drivers);
+    }
     public void addDriver(Driver driver) {
         this.drivers.add(driver);
     }
@@ -93,6 +111,12 @@ public class OrderService extends Observable {
         } catch (IllegalArgumentException e) {
             return false;
         }
+        if (order.hasInvalidQuantity() || !order.hasValidDeliveryAddress()) {
+            return false;
+        }
+        if (order.getRestaurantToCustomerDistance() > maxDeliveryRadiusKm) {
+            return false;
+        }
         for (MenuItem item : order.getItems()) {
             if (item == null || !item.isAvailable() || item.getPrice() < 0) {
                 return false;
@@ -111,7 +135,20 @@ public class OrderService extends Observable {
         orderRepository.save(order);
         return true;
     }
-
+    /**
+     * Applies a pricing strategy to the order: final total = strategy price
+     * + delivery fee + type-specific extra fee.
+     *
+     * @param order    the order to price
+     * @param strategy the pricing strategy to use
+     * @return the final total that was set on the order
+     */
+    public double applyPricing(Order order, PricingStrategy strategy) {
+        double finalTotal = strategy.calculateFinalPrice(order)
+                + order.getDeliveryFee() + order.calculateExtraFee();
+        order.setFinalTotal(finalTotal);
+        return finalTotal;
+    }
     public boolean cancelOrder(int orderId) {
         Order order = orderRepository.findById(orderId).orElse(null);
         if (order == null) {
@@ -141,7 +178,8 @@ public class OrderService extends Observable {
         double distanceKm = order.getDeliveryDistance();
         double orderWeightKg = order.getOrderWeightKg();
 
-        Driver selectedDriver = driverSelectionStrategy.selectDriver(availableDrivers, distanceKm, orderWeightKg);
+        Driver selectedDriver = driverSelectionStrategy.selectDriver(
+                availableDrivers, distanceKm, orderWeightKg, order.getDeliveryX(), order.getDeliveryY());
         if (selectedDriver == null) {
             return false;
         }
@@ -156,7 +194,11 @@ public class OrderService extends Observable {
                 "Driver " + selectedDriver.getName() + " has been assigned to your order #" + order.getOrderId()
             );
         }
-
+        String driverContact = selectedDriver.getContactAddress();
+        if (notificationService != null && driverContact != null && !driverContact.isEmpty()) {
+            notificationService.sendNotification(driverContact,
+                "You have been assigned order #" + order.getOrderId());
+        }
         return true;
     }
 

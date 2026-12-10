@@ -1,11 +1,19 @@
-package UI;
+package ui;
 
 import domain.MenuItem;
 import domain.Order;
 import domain.Restaurant;
 import domain.User;
 import service.AuthService;
+import service.ExpressPricingStrategy;
+import service.FastestDriverSelectionStrategy;
+import service.NearestAvailableDriverStrategy;
+import service.NormalPricingStrategy;
 import service.OrderService;
+import service.PaymentService;
+import service.PeakHourPricingStrategy;
+import service.PricingStrategy;
+import service.PromotionalPricingStrategy;
 import service.RestaurantCatalogService;
 
 import java.time.LocalDateTime;
@@ -20,17 +28,22 @@ public class ConsoleUI {
     private final AuthService authService;
     private final RestaurantCatalogService catalogService;
     private final OrderService orderService;
+    private final PaymentService paymentService;
     private final Scanner scanner = new Scanner(System.in);
 
     private User currentUser;
     private Order currentOrder;
+    private boolean orderPlaced;
+    private PricingStrategy pricingStrategy = new NormalPricingStrategy();
 
     public ConsoleUI(AuthService authService,
                      RestaurantCatalogService catalogService,
-                     OrderService orderService) {
+                     OrderService orderService,
+                     PaymentService paymentService) {
         this.authService = authService;
         this.catalogService = catalogService;
         this.orderService = orderService;
+        this.paymentService = paymentService;
     }
 
     public void start() {
@@ -48,34 +61,42 @@ public class ConsoleUI {
                 case 1: browseRestaurants(); break;
                 case 2: startNewOrder(); break;
                 case 3: addItemToOrder(); break;
-                case 4: setDeliveryDistance(); break;
-                case 5: placeOrder(); break;
-                case 6: assignDriver(); break;
-                case 7: updateStatus(); break;
-                case 8: cancelOrder(); break;
-                case 9: showCurrentOrder(); break;
+                case 4: setDeliveryDetails(); break;
+                case 5: choosePricingStrategy(); break;
+                case 6: placeOrder(); break;
+                case 7: payOrder(); break;
+                case 8: chooseDriverStrategy(); break;
+                case 9: assignDriver(); break;
+                case 10: updateStatus(); break;
+                case 11: cancelOrder(); break;
+                case 12: showCurrentOrder(); break;
+                case 13: manageCatalog(); break;
                 case 0:
                     running = false;
                     System.out.println("Goodbye!");
                     break;
                 default:
-                    System.out.println("Invalid option. Enter a number from 0 to 9.");
+                    System.out.println("Invalid option. Enter a number from 0 to 13.");
             }
         }
     }
 
     private void printMenu() {
         System.out.println("\n----------------------------------------");
-        System.out.println("Logged in as: " + currentUser.getUsername());
+        System.out.println("Logged in as: " + currentUser.getUsername() + " (" + currentUser.getRole() + ")");
         System.out.println("1. Browse restaurants & menus");
         System.out.println("2. Start a new order");
         System.out.println("3. Add item to current order");
-        System.out.println("4. Set delivery distance");
-        System.out.println("5. Place order (shows total with delivery fee)");
-        System.out.println("6. Assign driver");
-        System.out.println("7. Update order status");
-        System.out.println("8. Cancel order");
-        System.out.println("9. Show current order");
+        System.out.println("4. Set delivery details (location, address, weight)");
+        System.out.println("5. Choose pricing strategy");
+        System.out.println("6. Place order (shows total with delivery fee)");
+        System.out.println("7. Pay order (cash)");
+        System.out.println("8. Choose driver selection strategy");
+        System.out.println("9. Assign driver");
+        System.out.println("10. Update order status");
+        System.out.println("11. Cancel order");
+        System.out.println("12. Show current order");
+        System.out.println("13. Manage restaurants (managers only)");
         System.out.println("0. Exit");
         System.out.println("----------------------------------------");
     }
@@ -144,6 +165,7 @@ public class ConsoleUI {
             default:
                 currentOrder = orderService.createOrder("STANDARD", currentUser, null);
         }
+        orderPlaced = false;
         System.out.println("Created: " + currentOrder);
     }
 
@@ -187,36 +209,84 @@ public class ConsoleUI {
             System.out.println("Quantity must be at least 1.");
             return;
         }
-        for (int i = 0; i < quantity; i++) {
-            currentOrder.addItem(items.get(m - 1));
-        }
+        currentOrder.addItem(items.get(m - 1), quantity);
+        currentOrder.setRestaurantLocation(
+                restaurants.get(r - 1).getLocationX(), restaurants.get(r - 1).getLocationY());
+        currentOrder.setRestaurantContact(restaurants.get(r - 1).getContactAddress());
         System.out.println("Added. Items total: $" + currentOrder.getTotalPrice());
     }
 
-    private void setDeliveryDistance() {
+    private void setDeliveryDetails() {
         if (!requireOrder()) {
             return;
         }
-        double distance = readDouble("Delivery distance in km: ");
-        if (distance < 0) {
-            System.out.println("Distance cannot be negative.");
-            return;
+        double x = readDouble("Your location X (km): ");
+        double y = readDouble("Your location Y (km): ");
+        System.out.print("Delivery address (street/building): ");
+        String address = scanner.nextLine().trim();
+        double weight = readDouble("Order weight in kg: ");
+
+        currentOrder.setDeliveryLocation(x, y);
+        currentOrder.setDeliveryAddress(address);
+        currentOrder.setOrderWeightKg(weight);
+        currentOrder.setDeliveryDistance(currentOrder.getRestaurantToCustomerDistance());
+        System.out.printf("Delivery distance: %.2f km%n", currentOrder.getDeliveryDistance());
+    }
+
+    private void choosePricingStrategy() {
+        System.out.println("1) Normal  2) Peak-hour (x1.2)  3) Express (+$3)  4) Promotional (-$5)");
+        switch (readInt("Pricing strategy: ")) {
+            case 2: pricingStrategy = new PeakHourPricingStrategy(1.2); break;
+            case 3: pricingStrategy = new ExpressPricingStrategy(3.0); break;
+            case 4: pricingStrategy = new PromotionalPricingStrategy(5.0); break;
+            default: pricingStrategy = new NormalPricingStrategy();
         }
-        currentOrder.setDeliveryDistance(distance);
-        System.out.println("Distance set to " + currentOrder.getDeliveryDistance() + " km.");
+        System.out.println("Pricing strategy: " + pricingStrategy.getClass().getSimpleName());
+    }
+
+    private void chooseDriverStrategy() {
+        System.out.println("1) Nearest driver  2) Fastest driver");
+        if (readInt("Driver strategy: ") == 2) {
+            orderService.setDriverSelectionStrategy(new FastestDriverSelectionStrategy());
+            System.out.println("Using fastest-driver strategy.");
+        } else {
+            orderService.setDriverSelectionStrategy(new NearestAvailableDriverStrategy());
+            System.out.println("Using nearest-driver strategy.");
+        }
     }
 
     private void placeOrder() {
         if (!requireOrder()) {
             return;
         }
+        currentOrder.setDeliveryDistance(currentOrder.getRestaurantToCustomerDistance());
         boolean placed = orderService.placeOrder(currentOrder);
         if (placed) {
+            orderPlaced = true;
+            orderService.applyPricing(currentOrder, pricingStrategy);
             System.out.println("Order placed successfully.");
             System.out.println(currentOrder);
         } else {
             System.out.println("Order rejected (empty order, unavailable item, "
-                    + "below minimum order value, or invalid scheduled time).");
+                    + "below minimum order value, invalid quantity or address, "
+                    + "outside the delivery zone, or invalid scheduled time).");
+        }
+    }
+
+    private void payOrder() {
+        if (!requireOrder()) {
+            return;
+        }
+        if (!orderPlaced) {
+            System.out.println("Place the order first (option 6).");
+            return;
+        }
+        System.out.printf("Amount due: $%.2f%n", currentOrder.getFinalTotal());
+        double amount = readDouble("Cash amount received: ");
+        if (paymentService.processPayment(currentOrder.getOrderId(), amount)) {
+            System.out.println("Payment accepted. Status: PAID");
+        } else {
+            System.out.println("Payment rejected (wrong amount or already paid).");
         }
     }
 
@@ -260,6 +330,47 @@ public class ConsoleUI {
     private void showCurrentOrder() {
         if (requireOrder()) {
             System.out.println(currentOrder);
+            System.out.println("Payment: " + (currentOrder.isPaid() ? "PAID" : "UNPAID"));
+        }
+    }
+
+    // ---------- Manager (US1.1) ----------
+
+    private void manageCatalog() {
+        if (!"MANAGER".equalsIgnoreCase(currentUser.getRole())) {
+            System.out.println("Managers only.");
+            return;
+        }
+        List<Restaurant> all = catalogService.getAllRestaurants();
+        for (int i = 0; i < all.size(); i++) {
+            System.out.println((i + 1) + ". " + all.get(i).getName()
+                    + (all.get(i).isOpen() ? " [open]" : " [closed]"));
+        }
+        int r = readInt("Restaurant number: ");
+        if (r < 1 || r > all.size()) {
+            System.out.println("Invalid restaurant number.");
+            return;
+        }
+        Restaurant restaurant = all.get(r - 1);
+        System.out.println("1) Toggle open/closed  2) Toggle item availability");
+        int action = readInt("Action: ");
+        if (action == 1) {
+            restaurant.setOpen(!restaurant.isOpen());
+            System.out.println(restaurant.getName() + " is now " + (restaurant.isOpen() ? "open." : "closed."));
+        } else if (action == 2) {
+            List<MenuItem> menu = restaurant.getMenu();
+            for (int i = 0; i < menu.size(); i++) {
+                System.out.println((i + 1) + ". " + menu.get(i).getName()
+                        + (menu.get(i).isAvailable() ? " [available]" : " [unavailable]"));
+            }
+            int m = readInt("Item number: ");
+            if (m < 1 || m > menu.size()) {
+                System.out.println("Invalid item number.");
+                return;
+            }
+            MenuItem item = menu.get(m - 1);
+            item.setAvailable(!item.isAvailable());
+            System.out.println(item.getName() + " is now " + (item.isAvailable() ? "available." : "unavailable."));
         }
     }
 
