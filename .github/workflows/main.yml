@@ -1,3 +1,4 @@
+
 name: Build and SonarCloud Analysis
 
 on:
@@ -26,10 +27,11 @@ jobs:
           cache: maven
 
       - name: Build and Test
-        run: mvn -B clean verify
+        run: mvn -B -f SmartFoodDeliverySystem/pom.xml clean verify
 
       - name: SonarCloud Analysis
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: >
-          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+          mvn -B -f SmartFoodDeliverySystem/pom.xml
+          org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
