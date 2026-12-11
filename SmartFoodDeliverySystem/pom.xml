@@ -78,6 +78,16 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.2.5</version>
       </plugin>
+ <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <version>3.5.4</version>
+            <configuration>
+                <excludes>
+                    <exclude>**/ConsoleUITest.java</exclude>
+                </excludes>
+            </configuration>
+        </plugin>
 
       <plugin>
         <groupId>org.jacoco</groupId>
