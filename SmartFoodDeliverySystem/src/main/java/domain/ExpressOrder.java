@@ -5,11 +5,7 @@ public class ExpressOrder extends Order {
 
     public ExpressOrder(User customer) { super(customer); }
 
-    public ExpressOrder(int i, String string, double d) {
-		// TODO Auto-generated constructor stub
-	}
-
-	@Override
+    @Override
     public String getOrderType() { return "EXPRESS"; }
 
     @Override
