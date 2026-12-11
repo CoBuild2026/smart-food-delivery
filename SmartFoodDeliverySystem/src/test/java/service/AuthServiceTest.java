@@ -20,29 +20,29 @@ public class AuthServiceTest {
 
     @Test
     void testValidLogin() {
-        boolean result = authService.login("customer1", "pass123");
-        assertTrue(result);
+        User result = authService.login("customer1", "pass123");
+        assertNotNull(result);
     }
 
     @Test
     void testInvalidPassword() {
-        boolean result = authService.login("customer1", "wrongpass");
-        assertFalse(result);
+        User result = authService.login("customer1", "wrongpass");
+        assertNull(result);
     }
     @Test
     void testValidManagerLogin() {
-        boolean result = authService.login("manager1", "admin123");
-        assertTrue(result);
+        User result = authService.login("manager1", "admin123");
+        assertNotNull(result);
     }
     @Test
     void testNonExistingUser() {
-        boolean result = authService.login("unknownUser", "pass123");
-        assertFalse(result);
+        User result = authService.login("unknownUser", "pass123");
+        assertNull(result);
     }
 
     @Test
     void testNullLogin() {
-        assertFalse(authService.login(null, "pass123"));
-        assertFalse(authService.login("customer1", null));
+        assertNull(authService.login(null, "pass123"));
+        assertNull(authService.login("customer1", null));
     }
 }
