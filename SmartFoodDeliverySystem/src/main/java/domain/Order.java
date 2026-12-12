@@ -5,16 +5,24 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Logger;
+
 /**
  * Represents an Order entity in the Smart Food Delivery System (Version 1.4).
  * Updated to support dynamic delivery distance and order weight calculations.
  * 
- * @author sujood 
+ * @author sujood
  * @version 1.4
  */
-
 public abstract class Order {
+
+    private static final Logger LOGGER = Logger.getLogger(Order.class.getName());
+
     private static int idCounter = 1;
+
+    private static final String STATUS_PENDING = "PENDING";
+    private static final String STATUS_CANCELLED = "CANCELLED";
+    private static final String STATUS_DELIVERED = "DELIVERED";
 
     private int orderId;
     private User customer;
@@ -25,7 +33,7 @@ public abstract class Order {
     private double deliveryFee;
     private double finalTotal;
     private double orderWeightKg = 1.0; // وزن افتراضي للطلب
-    
+
     private Driver assignedDriver;
     private double deliveryX;
     private double deliveryY;
@@ -35,12 +43,13 @@ public abstract class Order {
     private String restaurantContact;
     private final Map<MenuItem, Integer> quantities = new IdentityHashMap<>();
     private boolean invalidQuantity = false;
+    private boolean isPaid = false;
 
     protected Order(User customer) {
         this.orderId = idCounter++;
         this.customer = customer;
         this.items = new ArrayList<>();
-        this.status = "PENDING";
+        this.status = STATUS_PENDING;
         this.totalPrice = 0.0;
     }
 
@@ -78,6 +87,15 @@ public abstract class Order {
     }
 
     /**
+     * Checks whether the order is cancelled or delivered.
+     *
+     * @return true if the order is closed
+     */
+    private boolean isOrderClosed() {
+        return STATUS_CANCELLED.equals(status) || STATUS_DELIVERED.equals(status);
+    }
+
+    /**
      * Adds the given quantity of an item to the order. If the item is already
      * in the order its quantity is increased. A quantity below 1 marks the
      * order as having an invalid quantity, so it is rejected when placed.
@@ -86,19 +104,22 @@ public abstract class Order {
      * @param quantity how many units to add (must be at least 1)
      */
     public void addItem(MenuItem item, int quantity) {
-        if ("CANCELLED".equals(this.status) || "DELIVERED".equals(this.status)) {
+        if (isOrderClosed()) {
             return;
         }
+
         if (item == null || item.getPrice() < 0) {
             return;
         }
+
         if (quantity < 1) {
             this.invalidQuantity = true;
             return;
         }
 
         for (MenuItem existingItem : items) {
-            if (existingItem.getName() != null && existingItem.getName().equalsIgnoreCase(item.getName())) {
+            if (existingItem.getName() != null
+                    && existingItem.getName().equalsIgnoreCase(item.getName())) {
                 quantities.merge(existingItem, quantity, Integer::sum);
                 calculateTotal();
                 return;
@@ -129,20 +150,31 @@ public abstract class Order {
         return invalidQuantity;
     }
 
+    /**
+     * Removes an item from the order and updates the total price.
+     *
+     * @param item the menu item to remove
+     */
     public void removeItem(MenuItem item) {
-        if ("CANCELLED".equals(this.status) || "DELIVERED".equals(this.status)) {
+        if (isOrderClosed()) {
             return;
         }
+
         this.items.remove(item);
         this.quantities.remove(item);
         calculateTotal();
     }
 
+    /**
+     * Calculates the total price of all items in the order.
+     */
     public void calculateTotal() {
         double sum = 0;
+
         for (MenuItem item : items) {
             sum += item.getPrice() * quantities.getOrDefault(item, 1);
         }
+
         this.totalPrice = sum;
     }
 
@@ -152,12 +184,12 @@ public abstract class Order {
      * @return true if the order is cancelled, otherwise false
      */
     public boolean cancelOrder() {
-        if (!"PENDING".equals(this.status)) {
-            System.out.println("Only pending orders can be cancelled.");
+        if (!STATUS_PENDING.equals(this.status)) {
+            LOGGER.warning("Only pending orders can be cancelled.");
             return false;
         }
 
-        this.status = "CANCELLED";
+        this.status = STATUS_CANCELLED;
         return true;
     }
 
@@ -180,11 +212,53 @@ public abstract class Order {
     /**
      * Updates the order status only if the transition is valid.
      *
-     * @param status the new order status
+     * @param newStatus the new order status
      * @return true if the status was updated, otherwise false
      */
-    public boolean setStatus(String status) {
-        return updateStatus(status);
+    public boolean updateStatus(String newStatus) {
+        if (isOrderClosed()) {
+            LOGGER.warning("Cannot change status of a completed/cancelled order.");
+            return false;
+        }
+
+        if (isValidTransition(this.status, newStatus)) {
+            this.status = newStatus;
+            return true;
+        }
+
+        LOGGER.warning("Invalid status transition from " + this.status + " to " + newStatus);
+        return false;
+    }
+
+    /**
+     * Checks whether the requested status transition is valid.
+     *
+     * @param current the current order status
+     * @param next the requested new status
+     * @return true if the transition is valid
+     */
+    private boolean isValidTransition(String current, String next) {
+        if (STATUS_PENDING.equals(current) && "CONFIRMED".equals(next)) {
+            return true;
+        }
+
+        if ("CONFIRMED".equals(current) && "PREPARING".equals(next)) {
+            return true;
+        }
+
+        if ("PREPARING".equals(current) && "READY".equals(next)) {
+            return true;
+        }
+
+        if ("READY".equals(current) && "OUT_FOR_DELIVERY".equals(next)) {
+            return true;
+        }
+
+        if ("OUT_FOR_DELIVERY".equals(current) && STATUS_DELIVERED.equals(next)) {
+            return true;
+        }
+
+        return false;
     }
 
     public double getTotalPrice() {
@@ -194,9 +268,10 @@ public abstract class Order {
     public void setTotalPrice(double totalPrice) {
         this.totalPrice = totalPrice;
     }
+
     /**
      * Gets the total delivery distance in kilometers.
-     * 
+     *
      * @return delivery distance in km
      * @author sujood (Version 1.4)
      */
@@ -206,7 +281,7 @@ public abstract class Order {
 
     /**
      * Sets the total delivery distance in kilometers.
-     * 
+     *
      * @param deliveryDistance delivery distance in km
      * @author sujood (Version 1.4)
      */
@@ -230,11 +305,13 @@ public abstract class Order {
         if (finalTotal > 0) {
             return finalTotal;
         }
+
         return totalPrice + deliveryFee + calculateExtraFee();
     }
+
     /**
      * Sets the final calculated total for the order.
-     * 
+     *
      * @param finalTotal final order total amount
      * @author sujood (Version 1.4)
      */
@@ -244,7 +321,7 @@ public abstract class Order {
 
     /**
      * Gets the order weight in kilograms.
-     * 
+     *
      * @return order weight in kg
      * @author sujood (Version 1.4)
      */
@@ -254,7 +331,7 @@ public abstract class Order {
 
     /**
      * Sets the order weight in kilograms for EV driver dynamic calculations.
-     * 
+     *
      * @param orderWeightKg order weight in kg
      * @author sujood (Version 1.4)
      */
@@ -295,6 +372,7 @@ public abstract class Order {
         if (addressText != null) {
             return addressText;
         }
+
         return "X: " + deliveryX + ", Y: " + deliveryY;
     }
 
@@ -316,6 +394,7 @@ public abstract class Order {
     public boolean hasValidDeliveryAddress() {
         boolean coordsOk = Double.isFinite(deliveryX) && Double.isFinite(deliveryY);
         boolean textOk = addressText == null || !addressText.trim().isEmpty();
+
         return coordsOk && textOk;
     }
 
@@ -329,6 +408,7 @@ public abstract class Order {
         this.restaurantX = x;
         this.restaurantY = y;
     }
+
     /**
      * Sets the address (e.g. email) used to notify the restaurant about this order.
      *
@@ -346,6 +426,7 @@ public abstract class Order {
     public String getRestaurantContact() {
         return restaurantContact;
     }
+
     /**
      * Returns the straight-line distance between the restaurant and the delivery location.
      *
@@ -365,8 +446,6 @@ public abstract class Order {
                 + " | Final Total: $" + getFinalTotal()
                 + " | Status: " + status;
     }
-    
-    private boolean isPaid = false;
 
     public boolean isPaid() {
         return isPaid;
@@ -374,32 +453,5 @@ public abstract class Order {
 
     public void setPaid(boolean paid) {
         isPaid = paid;
-    }
-
-    public boolean updateStatus(String newStatus) {
-        if ("DELIVERED".equals(this.status) || "CANCELLED".equals(this.status)) {
-            System.out.println("Cannot change status of a completed/cancelled order.");
-            return false;
-        }
-
-        if ("PENDING".equals(this.status) && "CONFIRMED".equals(newStatus)) {
-            this.status = newStatus;
-            return true;
-        } else if ("CONFIRMED".equals(this.status) && "PREPARING".equals(newStatus)) {
-            this.status = newStatus;
-            return true;
-        } else if ("PREPARING".equals(this.status) && "READY".equals(newStatus)) {
-            this.status = newStatus;
-            return true;
-        } else if ("READY".equals(this.status) && "OUT_FOR_DELIVERY".equals(newStatus)) {
-            this.status = newStatus;
-            return true;
-        } else if ("OUT_FOR_DELIVERY".equals(this.status) && "DELIVERED".equals(newStatus)) {
-            this.status = newStatus;
-            return true;
-        }
-
-        System.out.println("Invalid status transition from " + this.status + " to " + newStatus);
-        return false;
     }
 }

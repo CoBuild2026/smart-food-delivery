@@ -1,3 +1,4 @@
+
 package service;
 
 import io.github.cdimascio.dotenv.Dotenv;
@@ -5,8 +6,17 @@ import jakarta.mail.*;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import java.util.Properties;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
+/**
+ * Handles sending emails using the Gmail SMTP server.
+ */
 public class EmailService {
+
+    private static final Logger LOGGER =
+            Logger.getLogger(EmailService.class.getName());
+
     private final String username;
     private final String password;
 
@@ -18,7 +28,7 @@ public class EmailService {
 
     public void sendEmail(String recipientEmail, String subject, String body) {
         if (username == null || password == null) {
-            System.err.println("Email credentials not found in environment variables.");
+            LOGGER.warning("Email credentials not found in environment variables.");
             return;
         }
 
@@ -46,10 +56,10 @@ public class EmailService {
             message.setText(body);
 
             Transport.send(message);
-            System.out.println("Email sent successfully to " + recipientEmail);
+            LOGGER.info("Email sent successfully to " + recipientEmail);
 
         } catch (MessagingException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Failed to send email.", e);
         }
     }
 }
